@@ -1,0 +1,29 @@
+[package]
+name = "nai-composer"
+version = "0.1.0"
+description = "NovelAI Diffusion V5 Full 전용 프롬프트 조립·생성 앱"
+edition = "2021"
+
+[lib]
+name = "nai_composer_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.23.1"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+hex = "0.4.3"
+hmac = "0.13.0"
+keyring = "4.2.0"
+rand = "0.10.4"
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "multipart", "json", "http2", "charset"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.1"
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["sync", "time", "macros"] }
+zip = { version = "9.8.2", default-features = false, features = ["deflate"] }

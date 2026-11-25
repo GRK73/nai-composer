@@ -1,0 +1,229 @@
+// 데이터 모델 (명세 v0.6 3장). React·three를 import하지 않는 순수 타입.
+
+export type TagCategory =
+  | "appearance"
+  | "body"
+  | "outfit"
+  | "pose"
+  | "camera"
+  | "expression"
+  | "scene"
+  | "action"
+  | "style"
+  | "text";
+
+export type BodyRegion =
+  | "hairTop"
+  | "face"
+  | "eyes"
+  | "neck"
+  | "chest"
+  | "arms"
+  | "hands"
+  | "waist"
+  | "hips"
+  | "thighs"
+  | "knees"
+  | "calves"
+  | "feet"
+  | "back"
+  | "wholeBody";
+
+export type Rating = "all" | "r18";
+
+/** 선택지 하나 (명세 3.1). 모든 자동 기능의 근거. */
+export interface TagEntry {
+  id: string;
+  tag: string;
+  nameKo: string;
+  aliases: string[];
+  chosung: string;
+  category: TagCategory;
+  subcategory: string;
+  rating: Rating;
+  group?: string;
+  postCount: number;
+  regions: BodyRegion[];
+  facing: "front" | "back" | "any";
+  identity: "high" | "mid" | "low";
+  leakProne: boolean;
+  colorable: boolean;
+  conflicts: string[];
+  implies?: string[];
+  sentence?: string;
+  /** 같은 하위 분류 안에서 하나만 고르는가 (머리 길이 등) */
+  exclusive: boolean;
+  /** 사용량 1,000건 미만 → 기본 숨김 (명세 4.2) */
+  weak: boolean;
+}
+
+export interface SelectedTag {
+  entryId: string;
+  weight?: number;
+  /** colorable 아이템의 색 태그 접두어 ("red") */
+  color?: string;
+  pinned?: boolean;
+}
+
+export interface GenSettings {
+  width: number;
+  height: number;
+  steps: number;
+  scale: number;
+  cfgRescale: number;
+  sampler: string;
+  noiseSchedule: string;
+  qualityTags: boolean;
+  ucPreset: "none" | "light" | "heavy" | "human";
+  imageFormat: "png" | "webp";
+}
+
+export const DEFAULT_SETTINGS: GenSettings = {
+  width: 832,
+  height: 1216,
+  steps: 23,
+  scale: 7.0,
+  cfgRescale: 0,
+  sampler: "k_euler_ancestral",
+  noiseSchedule: "karras",
+  qualityTags: false,
+  ucPreset: "none",
+  imageFormat: "png",
+};
+
+export type ReferenceKind = "character" | "character&style" | "style" | "costume";
+
+export interface CharacterReference {
+  imagePath: string;
+  kind: ReferenceKind;
+  strength: number;
+  preferSameOutfit?: boolean;
+}
+
+export type OutfitPart =
+  | "top"
+  | "collar"
+  | "bottom"
+  | "legwear"
+  | "shoes"
+  | "waist"
+  | "outer"
+  | "headwear"
+  | "jewelry"
+  | "other";
+
+export interface OutfitSet {
+  name: string;
+  parts: Partial<Record<OutfitPart, SelectedTag[]>>;
+  /** 착용 상태 (일반·성인) */
+  wearState: SelectedTag[];
+}
+
+export interface CharacterTemplate {
+  id: string;
+  name: string;
+  model: "female" | "male";
+  palette: { name: string; hex: string }[];
+  appearance: SelectedTag[];
+  appearanceSentences: string[];
+  body: {
+    preset: string;
+    sliders: Record<string, number>;
+    tags: SelectedTag[];
+    height: { step: "short" | "normal" | "tall"; fine: number };
+  };
+  baseOutfit: OutfitSet;
+  outfitSets: OutfitSet[];
+  characterUC: string[];
+  references: CharacterReference[];
+  notes: { personality?: string; speech?: string };
+  refSyncHash: string;
+}
+
+export interface StylePreset {
+  id: string;
+  name: string;
+  /** 매체·선·채색·연도 태그와 작가 문자열. 작가 문자열은 사용자가 쓴 그대로 보낸다 */
+  tags: SelectedTag[];
+  rawStyle?: string;
+  uc: string;
+  styleRefs: { imagePath: string; strength: number }[];
+  settings: GenSettings;
+  sampleImages: string[];
+  sourceModel?: string;
+}
+
+export type CharIndex = 1 | 2;
+
+export interface Snapshot<T> {
+  sourceId: string;
+  sourceUpdatedAt: string;
+  data: T;
+}
+
+export interface Placeholder {
+  placeholder: string;
+}
+
+export interface OutfitOverride {
+  start: "template" | "set" | "empty";
+  setName?: string;
+  parts?: Partial<Record<OutfitPart, SelectedTag[]>>;
+  wearState?: SelectedTag[];
+}
+
+export interface TextBubble {
+  speaker?: CharIndex;
+  text: string;
+  language: "english" | "japanese";
+  /** 위치 문장 ("in a speech bubble at the top left") */
+  placement?: string;
+}
+
+export interface SlotBase {
+  id: string;
+  enabled: boolean;
+  locked: boolean;
+}
+
+export type Slot = SlotBase &
+  (
+    | { type: "style"; source: Snapshot<StylePreset> | Placeholder }
+    | { type: "character"; index: CharIndex; source: Snapshot<CharacterTemplate> | Placeholder }
+    | { type: "scene"; tags: SelectedTag[]; sentences: string[] }
+    | { type: "composition"; pins: string[]; removed: string[]; picks: Record<string, string>; tags: SelectedTag[] }
+    | { type: "outfit"; perCharacter: Partial<Record<CharIndex, OutfitOverride>> }
+    | { type: "expression"; perCharacter: Partial<Record<CharIndex, SelectedTag[]>> }
+    | { type: "text"; bubbles: TextBubble[] }
+  );
+
+export type SlotType = Slot["type"];
+
+export interface SheetLayout {
+  character: CharIndex;
+  boxes: { x: number; y: number; addTags: string[]; sentence?: string }[];
+}
+
+export interface VariationPlan {
+  axes: { slotId: string; character?: CharIndex; options: SelectedTag[][] }[];
+  seeds: number[];
+}
+
+export const RECIPE_SCHEMA_VERSION = 1;
+
+export interface SceneRecipe {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  fromTemplate?: string;
+  slots: Slot[];
+  /** M5에서 채움 */
+  scene3d?: unknown;
+  sheetLayout?: SheetLayout;
+  settingsOverride?: Partial<GenSettings>;
+  variation?: VariationPlan;
+}
+
+export function isPlaceholder(s: Snapshot<unknown> | Placeholder): s is Placeholder {
+  return (s as Placeholder).placeholder !== undefined;
+}

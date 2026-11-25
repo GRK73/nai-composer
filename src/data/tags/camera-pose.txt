@@ -1,0 +1,80 @@
+// 구도·자세 (M5 전까지 직접 고르는 기본 목록. 명세 5.4.2·5.4.3 표의 태그)
+@category camera
+
+## 샷 크기 | exclusive
+close-up | 클로즈업 | 얼굴 클로즈업
+portrait | 상반신 위쪽 | 얼굴과 어깨, 포트레이트
+upper body | 상반신 | 허리 위
+cowboy shot | 카우보이 샷 | 허벅지 위
+full body | 전신 | 풀샷
+wide shot | 원경 | 와이드 샷
+
+## 앵글
+from above | 위에서 | 하이 앵글, 부감
+from below | 아래에서 | 로우 앵글, 앙각
+from side | 옆에서 | 측면
+from behind | 뒤에서 | 뒷모습
+dutch angle | 기울어진 구도 | 더치 앵글
+pov | 1인칭 시점 | POV
+straight-on | 정면 | 정면 구도
+
+## 잘림
+head out of frame | 머리 잘림 | 머리 프레임 밖
+feet out of frame | 발 잘림 | 발 프레임 밖
+
+## 렌즈
+foreshortening | 원근 왜곡 | 단축법
+fisheye | 어안 렌즈 | 피시아이
+
+@category pose
+
+## 기본 자세 | exclusive
+standing | 서 있음 | 선
+sitting | 앉음 | 앉은
+kneeling | 무릎 꿇음 | 꿇어앉음
+squatting | 쪼그려 앉음 | 쭈그림
+on one knee | 한쪽 무릎 | 한 무릎 꿇기
+all fours | 네 발 자세 | 엎드려 기기
+bent over | 허리 숙임 | 숙인
+lying | 누움 | 누운
+on back | 바로 누움 | 등 대고 누움
+on stomach | 엎드려 누움 | 배 깔고 누움
+on side | 옆으로 누움 |
+
+## 앉은 모양
+seiza | 정좌 | 무릎 꿇고 앉기
+wariza | 와리자 | 다리 벌려 앉기
+indian style | 양반다리 | 책상다리
+knees up | 무릎 세움 |
+hugging own legs | 무릎 껴안기 | 체육 앉음
+
+## 팔·손
+arms up | 양팔 위로 | 만세
+arm up | 한 팔 위로 |
+hand on own hip | 허리에 손 | 손 허리
+arms behind back | 뒷짐 | 손 뒤로
+arms behind head | 머리 뒤로 깍지 |
+crossed arms | 팔짱 |
+hand on own cheek | 볼에 손 | 턱 괴기
+hand on own chin | 턱에 손 |
+hand to own mouth | 입에 손 |
+peace sign | 브이 | V 사인, 피스
+waving | 손 흔들기 |
+outstretched arms | 팔 벌림 |
+reaching towards viewer | 카메라로 손 뻗기 |
+own hands together | 두 손 모음 |
+holding | 들고 있음 | 쥔
+
+## 다리
+legs apart | 다리 벌림 |
+crossed legs | 다리 꼬기 |
+crossed ankles | 발목 교차 |
+standing on one leg | 한 다리로 서기 |
+leg up | 다리 들기 |
+
+## 몸통·머리
+leaning forward | 앞으로 기울임 | 몸 숙임
+leaning back | 뒤로 기댐 |
+contrapposto | 콘트라포스토 | 짝다리
+head tilt | 고개 갸웃 | 고개 기울임
+twisted torso | 몸 비틂 |

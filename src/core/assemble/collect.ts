@@ -1,0 +1,213 @@
+// 1단계 collect: 슬롯 → 태그 후보 (출처 슬롯·캐릭터·가중치 포함). 명세 5.8.
+
+import {
+  isPlaceholder,
+  type CharIndex,
+  type CharacterTemplate,
+  type OutfitPart,
+  type SceneRecipe,
+  type SelectedTag,
+  type Slot,
+  type StylePreset,
+  type TagEntry,
+} from "../model";
+import type { Candidate, CharSection, LogEntry, Origin, Warning } from "./types";
+
+export type TagLookup = (entryId: string) => TagEntry | undefined;
+
+/** "raw:" 접두어 = 태그 DB 밖의 자유 입력 태그 (검사기는 따로 돈다) */
+export const RAW_PREFIX = "raw:";
+
+const OUTFIT_ORDER: OutfitPart[] = ["headwear", "outer", "top", "collar", "bottom", "waist", "legwear", "shoes", "jewelry", "other"];
+
+export interface Collected {
+  candidates: Candidate[];
+  warnings: Warning[];
+  log: LogEntry[];
+  /** 장면에 들어간 캐릭터 (슬롯 순서) */
+  characters: { index: CharIndex; slotId: string; template: CharacterTemplate }[];
+  style?: StylePreset;
+  styleSlotId?: string;
+  textEnabled: boolean;
+  japaneseText: boolean;
+}
+
+function tagText(sel: SelectedTag, entry: TagEntry | undefined): string | undefined {
+  if (sel.entryId.startsWith(RAW_PREFIX)) return sel.entryId.slice(RAW_PREFIX.length).trim() || undefined;
+  if (!entry) return undefined;
+  if (sel.color && entry.colorable) return `${sel.color} ${entry.tag}`;
+  return entry.tag;
+}
+
+/** 머리색 태그에서 "the red-haired girl" 같은 지칭어를 만든다 (다인원 문장용) */
+export function describeCharacter(template: CharacterTemplate, lookup: TagLookup): string {
+  const noun = template.model === "male" ? "boy" : "girl";
+  for (const sel of template.appearance) {
+    const e = lookup(sel.entryId);
+    if (e && e.subcategory === "머리색") {
+      const color = e.tag.replace(/ hair$/, "");
+      if (color && color !== e.tag) return `the ${color}-haired ${noun}`;
+    }
+  }
+  return `the ${noun}`;
+}
+
+/** 키 단계 → 태그·문장 (명세 5.1.3) */
+export function heightTags(t: CharacterTemplate): { tag?: string; sentence?: string } {
+  const step = t.body.height?.step ?? "normal";
+  if (t.model === "female") {
+    if (step === "short") return { tag: "petite" };
+    if (step === "tall") return { tag: "tall female" };
+    return {};
+  }
+  if (step === "short") return { sentence: "He is short for a man." };
+  if (step === "tall") return { tag: "tall" };
+  return {};
+}
+
+export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
+  const out: Collected = { candidates: [], warnings: [], log: [], characters: [], textEnabled: false, japaneseText: false };
+  const slots = recipe.slots.filter((s) => s.enabled);
+
+  const push = (c: Candidate) => out.candidates.push(c);
+  const pushSel = (sel: SelectedTag, origin: Origin, target: Candidate["target"]) => {
+    const entry = sel.entryId.startsWith(RAW_PREFIX) ? undefined : lookup(sel.entryId);
+    const text = tagText(sel, entry);
+    if (!text) {
+      out.warnings.push({ kind: "unknown-tag", message: `태그 DB에 없는 항목: ${sel.entryId}`, origins: [origin] });
+      return;
+    }
+    push({ text, kind: "tag", entry, weight: sel.weight, pinned: sel.pinned, origin, target });
+  };
+
+  // 그림체
+  for (const slot of slots) {
+    if (slot.type !== "style") continue;
+    if (isPlaceholder(slot.source)) {
+      out.warnings.push({ kind: "placeholder", message: `빈 자리가 채워지지 않았습니다: ${slot.source.placeholder}`, origins: [{ slotId: slot.id, slotType: "style" }] });
+      continue;
+    }
+    const preset = slot.source.data;
+    out.style = preset;
+    out.styleSlotId = slot.id;
+    const origin: Origin = { slotId: slot.id, slotType: "style" };
+    for (const sel of preset.tags) pushSel(sel, origin, { field: "base", section: "style" });
+    if (preset.rawStyle?.trim()) push({ text: preset.rawStyle.trim(), kind: "raw", origin, target: { field: "base", section: "style" } });
+    if (preset.uc.trim()) push({ text: preset.uc.trim(), kind: "raw", origin, target: { field: "uc" } });
+  }
+
+  // 캐릭터 (슬롯 순서 = 3D 위치가 없을 때의 C1·C2 순서)
+  for (const slot of slots) {
+    if (slot.type !== "character") continue;
+    if (isPlaceholder(slot.source)) {
+      out.warnings.push({ kind: "placeholder", message: `빈 자리가 채워지지 않았습니다: ${slot.source.placeholder}`, origins: [{ slotId: slot.id, slotType: "character", character: slot.index }] });
+      continue;
+    }
+    if (out.characters.length >= 2) {
+      out.warnings.push({ kind: "info", message: "캐릭터는 최대 2명입니다. 세 번째부터는 무시합니다.", origins: [{ slotId: slot.id, slotType: "character" }] });
+      continue;
+    }
+    out.characters.push({ index: slot.index, slotId: slot.id, template: slot.source.data });
+  }
+
+  const outfitSlot = slots.find((s): s is Extract<Slot, { type: "outfit" }> => s.type === "outfit");
+  const exprSlot = slots.find((s): s is Extract<Slot, { type: "expression" }> => s.type === "expression");
+
+  for (const { index, slotId, template } of out.characters) {
+    const origin: Origin = { slotId, slotType: "character", character: index };
+    const to = (section: CharSection) => ({ field: "char" as const, character: index, section });
+    push({ text: template.model === "male" ? "boy" : "girl", kind: "tag", origin, target: to("gender") });
+    for (const sel of template.appearance) pushSel(sel, origin, to("appearance"));
+    for (const s of template.appearanceSentences) if (s.trim()) push({ text: s.trim(), kind: "sentence", origin, target: to("appearance") });
+    for (const sel of template.body.tags) pushSel(sel, origin, to("body"));
+    const h = heightTags(template);
+    if (h.tag) push({ text: h.tag, kind: "tag", origin, target: to("body") });
+    if (h.sentence) push({ text: h.sentence, kind: "sentence", origin, target: to("body") });
+
+    // 의상: 템플릿 기본 의상 + 이 장면 덮어쓰기
+    const ov = outfitSlot?.perCharacter[index];
+    const outfitOrigin: Origin = ov ? { slotId: outfitSlot!.id, slotType: "outfit", character: index } : origin;
+    let parts = template.baseOutfit.parts;
+    let wear = template.baseOutfit.wearState;
+    if (ov) {
+      if (ov.start === "empty") {
+        parts = {};
+        wear = [];
+      } else if (ov.start === "set") {
+        const set = template.outfitSets.find((s) => s.name === ov.setName);
+        if (set) {
+          parts = set.parts;
+          wear = set.wearState;
+        } else {
+          out.warnings.push({ kind: "info", message: `착장 세트를 찾지 못해 기본 의상을 씁니다: ${ov.setName}`, origins: [outfitOrigin] });
+        }
+      }
+      parts = { ...parts, ...(ov.parts ?? {}) };
+      if (ov.wearState) wear = ov.wearState;
+    }
+    for (const part of OUTFIT_ORDER) {
+      for (const sel of parts[part] ?? []) pushSel(sel, ov?.parts?.[part] ? outfitOrigin : origin, to("outfit"));
+    }
+    for (const sel of wear) pushSel(sel, outfitOrigin, to("outfit"));
+
+    for (const sel of exprSlot?.perCharacter[index] ?? []) {
+      pushSel(sel, { slotId: exprSlot!.id, slotType: "expression", character: index }, to("expression"));
+    }
+    for (const uc of template.characterUC) {
+      if (uc.trim()) push({ text: uc.trim(), kind: "raw", origin, target: { field: "charUc", character: index } });
+    }
+  }
+
+  // 장면
+  for (const slot of slots) {
+    if (slot.type !== "scene") continue;
+    const origin: Origin = { slotId: slot.id, slotType: "scene" };
+    for (const sel of slot.tags) pushSel(sel, origin, { field: "base", section: "scene" });
+    for (const s of slot.sentences) if (s.trim()) push({ text: s.trim(), kind: "sentence", origin, target: { field: "base", section: "scene" } });
+  }
+
+  // 구도 (M5 전까지는 직접 고른 구도 태그)
+  for (const slot of slots) {
+    if (slot.type !== "composition") continue;
+    const origin: Origin = { slotId: slot.id, slotType: "composition" };
+    for (const sel of slot.tags) {
+      const entry = lookup(sel.entryId);
+      if (entry?.category === "pose") {
+        // 자세 태그는 캐릭터마다 (1인이면 그 캐릭터, 2인이면 C1에 붙이고 M5에서 판정으로 대체)
+        const c = out.characters[0];
+        if (c) pushSel(sel, { ...origin, character: c.index }, { field: "char", character: c.index, section: "pose" });
+      } else if (entry?.category === "action") {
+        pushSel(sel, origin, { field: "base", section: "action" });
+      } else {
+        pushSel(sel, origin, { field: "base", section: "camera" });
+      }
+    }
+  }
+
+  // 텍스트·말풍선 (명세 5.6)
+  for (const slot of slots) {
+    if (slot.type !== "text" || slot.bubbles.length === 0) continue;
+    out.textEnabled = true;
+    const origin: Origin = { slotId: slot.id, slotType: "text" };
+    const langs = new Set(slot.bubbles.map((b) => b.language));
+    push({ text: "text", kind: "tag", origin, target: { field: "base", section: "scene" } });
+    for (const l of langs) push({ text: `${l} text`, kind: "tag", origin, target: { field: "base", section: "scene" } });
+    push({ text: "speech bubble", kind: "tag", origin, target: { field: "base", section: "scene" } });
+    if (langs.has("japanese")) {
+      out.japaneseText = true;
+      push({ text: "ふりがな, ルビ", kind: "raw", origin, target: { field: "uc" } });
+    }
+    for (const b of slot.bubbles) {
+      const words = b.text.replace(/"/g, "'").trim();
+      if (!words) continue;
+      const speaker = out.characters.find((c) => c.index === b.speaker);
+      const who = speaker ? describeCharacter(speaker.template, lookup) : "someone";
+      const where = b.placement?.trim() ? ` ${b.placement.trim()}` : "";
+      const sentence = `${who.charAt(0).toUpperCase()}${who.slice(1)} says "${words}" in a speech bubble${where}.`;
+      push({ text: sentence, kind: "sentence", origin: { ...origin, character: speaker?.index }, target: { field: "base", section: "scene" } });
+    }
+  }
+
+  out.log.push({ stage: "collect", message: `후보 ${out.candidates.length}개, 캐릭터 ${out.characters.length}명` });
+  return out;
+}

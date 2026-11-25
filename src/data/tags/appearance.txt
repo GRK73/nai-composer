@@ -1,0 +1,159 @@
+// 외형 선택지 (명세 5.1.1). 형식: 태그 | 한글 이름 | 별칭(쉼표) | 옵션
+// 하위 분류 머리줄: ## 이름 | 옵션   (exclusive = 하나만, regions=..., identity=..., facing=..., leak, color, r18, group=...)
+@category appearance
+
+## 머리 길이 | exclusive regions=hairTop identity=high
+very short hair | 아주 짧은 머리 | 숏컷, 투블럭
+short hair | 짧은 머리 | 단발, 숏
+medium hair | 중간 길이 머리 | 어깨 길이, 미디엄
+long hair | 긴 머리 | 장발, 롱
+very long hair | 아주 긴 머리 | 허리 길이
+absurdly long hair | 바닥까지 긴 머리 | 초장발
+
+## 헤어스타일 | regions=hairTop identity=high
+ponytail | 포니테일 | 말총머리, 하나 묶음
+high ponytail | 하이 포니테일 | 높은 포니테일
+low ponytail | 로우 포니테일 | 낮은 포니테일
+side ponytail | 사이드 포니테일 | 옆 묶음
+twintails | 트윈테일 | 양갈래, 투테일
+low twintails | 로우 트윈테일 | 낮은 양갈래
+short twintails | 짧은 트윈테일 | 짧은 양갈래
+braid | 땋은 머리 | 브레이드
+twin braids | 양갈래 땋은 머리 | 두 갈래 땋기
+side braid | 옆 땋은 머리 | 사이드 브레이드
+crown braid | 왕관 땋기 | 크라운 브레이드
+hair bun | 올림머리 | 번, 똥머리
+double bun | 양쪽 올림머리 | 더블 번, 양 똥머리
+single hair bun | 똥머리 하나 | 싱글 번
+bob cut | 보브컷 | 단발 보브
+hime cut | 히메컷 | 공주 커트
+wavy hair | 웨이브 머리 | 곱슬, 웨이브
+curly hair | 곱슬머리 | 컬
+straight hair | 생머리 | 스트레이트
+messy hair | 헝클어진 머리 | 부스스한 머리
+drill hair | 드릴 머리 | 소라빵 머리, 세로롤
+ahoge | 바보털 | 아호게, 더듬이 머리
+hair over shoulder | 어깨 위로 넘긴 머리 | 앞으로 넘긴 머리
+hair intakes | 흡기구 머리 | 헤어 인테이크
+sidelocks | 옆머리 | 사이드록
+half updo | 반묶음 | 하프 업
+undercut | 언더컷 | 투블럭 컷
+pixie cut | 픽시컷 | 픽시
+two side up | 투 사이드 업 | 양옆 반묶음
+one side up | 원 사이드 업 | 한쪽 반묶음
+
+## 앞머리 | exclusive regions=hairTop,face identity=mid
+blunt bangs | 일자 앞머리 | 뱅, 히메 앞머리
+swept bangs | 옆으로 넘긴 앞머리 | 사이드 뱅
+parted bangs | 가르마 앞머리 | 갈라진 앞머리
+hair between eyes | 눈 사이로 내려온 앞머리 | 눈 사이 머리
+hair over one eye | 한쪽 눈을 가린 머리 | 외눈 가림
+crossed bangs | 교차 앞머리 | 엇갈린 앞머리
+asymmetrical bangs | 비대칭 앞머리 | 짝짝이 앞머리
+long bangs | 긴 앞머리 | 눈 덮는 앞머리
+short bangs | 짧은 앞머리 | 눈썹 위 앞머리
+
+## 머리색 | exclusive regions=hairTop identity=high leak
+black hair | 검은 머리 | 흑발
+brown hair | 갈색 머리 | 갈발, 밝은 갈색 머리
+blonde hair | 금발 | 노란 머리, 블론드
+red hair | 빨간 머리 | 적발
+orange hair | 주황 머리 | 오렌지 머리
+pink hair | 분홍 머리 | 핑크 머리
+purple hair | 보라 머리 | 자주 머리
+blue hair | 파란 머리 | 청발
+aqua hair | 청록 머리 | 민트 머리, 하늘색 머리
+green hair | 초록 머리 | 녹발
+grey hair | 회색 머리 | 잿빛 머리, 은발, 은색 머리
+white hair | 흰 머리 | 백발
+
+## 머리색 효과 | regions=hairTop identity=high
+gradient hair | 그라데이션 머리 | 투톤 그라데이션
+streaked hair | 브릿지 머리 | 브릿지, 스트릭
+colored inner hair | 이너컬러 | 안쪽 염색
+multicolored hair | 여러 색 머리 | 멀티컬러 머리
+two-tone hair | 투톤 머리 | 반반 머리
+split-color hair | 좌우 반반 머리 | 스플릿 컬러
+
+## 눈 색 | exclusive regions=eyes identity=high facing=front leak
+black eyes | 검은 눈 | 흑안
+brown eyes | 갈색 눈 | 갈안
+blue eyes | 파란 눈 | 청안, 벽안
+aqua eyes | 청록 눈 | 민트 눈
+green eyes | 초록 눈 | 녹안
+red eyes | 빨간 눈 | 적안, 홍안
+pink eyes | 분홍 눈 | 핑크 눈
+purple eyes | 보라 눈 | 자안
+yellow eyes | 노란 눈 | 금안
+orange eyes | 주황 눈 | 오렌지 눈
+grey eyes | 회색 눈 | 은안
+heterochromia | 오드아이 | 짝눈, 양쪽 다른 눈
+
+## 눈 모양 | regions=eyes facing=front identity=mid
+tsurime | 치켜 올라간 눈 | 츠리메, 고양이 눈매
+tareme | 처진 눈 | 타레메, 순한 눈매
+jitome | 게슴츠레한 눈 | 지토메, 반쯤 뜬 눈
+slit pupils | 세로 동공 | 뱀 눈, 고양이 동공
+symbol-shaped pupils | 무늬 동공 | 하트 동공, 별 동공
+long eyelashes | 긴 속눈썹 | 속눈썹
+glowing eyes | 빛나는 눈 | 발광 눈
+empty eyes | 빛 없는 눈 | 하이라이트 없는 눈
+eyeliner | 아이라이너 | 눈화장
+
+## 얼굴·나이대 | regions=face facing=front identity=mid
+mature female | 성숙한 여성 | 성인 여성, 어른스러운
+mature male | 성숙한 남성 | 성인 남성
+aged up | 나이 든 모습 | 성장 후
+freckles | 주근깨 | 기미
+mole under eye | 눈 밑 점 | 눈물점
+mole under mouth | 입 밑 점 | 입가 점
+thick eyebrows | 짙은 눈썹 | 굵은 눈썹
+fang | 송곳니 | 덧니
+lips | 입술 | 도톰한 입술
+
+## 피부 | exclusive regions=wholeBody identity=high
+pale skin | 창백한 피부 | 하얀 피부, 뽀얀 피부
+tan | 그을린 피부 | 태닝
+dark skin | 어두운 피부 | 갈색 피부, 흑인
+dark-skinned female | 어두운 피부의 여성 | 갈색 피부 여성
+dark-skinned male | 어두운 피부의 남성 | 갈색 피부 남성
+tanlines | 태닝 자국 | 선탠 자국
+
+## 귀·뿔·꼬리·날개 | identity=high leak
+animal ears | 동물 귀 | 수인 귀 | regions=hairTop
+cat ears | 고양이 귀 | 냥이 귀, 네코미미 | regions=hairTop
+dog ears | 개 귀 | 강아지 귀 | regions=hairTop
+fox ears | 여우 귀 | 키츠네 귀 | regions=hairTop
+rabbit ears | 토끼 귀 | 바니 귀 | regions=hairTop
+wolf ears | 늑대 귀 | | regions=hairTop
+pointy ears | 뾰족 귀 | 엘프 귀 | regions=hairTop,face
+horns | 뿔 | 악마 뿔 | regions=hairTop
+demon horns | 악마 뿔 | 마족 뿔 | regions=hairTop
+dragon horns | 용 뿔 | 드래곤 뿔 | regions=hairTop
+halo | 광륜 | 헤일로, 천사 고리 | regions=hairTop
+tail | 꼬리 | | regions=hips,back facing=any
+cat tail | 고양이 꼬리 | | regions=hips,back facing=any
+fox tail | 여우 꼬리 | | regions=hips,back facing=any
+demon tail | 악마 꼬리 | | regions=hips,back facing=any
+wings | 날개 | | regions=back facing=any
+angel wings | 천사 날개 | 흰 날개 | regions=back facing=any
+demon wings | 악마 날개 | 박쥐 날개 | regions=back facing=any
+
+## 얼굴 장신구 | regions=face facing=front identity=mid leak
+glasses | 안경 | 메가네
+round eyewear | 동그란 안경 | 원형 안경
+semi-rimless eyewear | 반무테 안경 | 하프림
+sunglasses | 선글라스 | 색안경
+eyepatch | 안대 | 외눈 안대
+mask | 마스크 | 가면
+mouth mask | 입 마스크 | 마스크, 위생 마스크
+earrings | 귀걸이 | 이어링 | regions=face facing=any
+stud earrings | 스터드 귀걸이 | 피어싱 귀걸이 | regions=face facing=any
+hoop earrings | 링 귀걸이 | 후프 귀걸이 | regions=face facing=any
+
+## 특징 | identity=high
+scar | 흉터 | 상처 자국 | regions=face
+scar on face | 얼굴 흉터 | | regions=face facing=front
+tattoo | 문신 | 타투 | regions=arms
+facial mark | 얼굴 문양 | 페이스 마크 | regions=face facing=front
+bandaid on face | 얼굴 반창고 | 밴드 | regions=face facing=front leak

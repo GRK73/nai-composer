@@ -1,0 +1,92 @@
+// 장면 선택지 (명세 5.6): 장소 + 요소 2~3개 + 조명 권장
+@category scene
+
+## 장소 · 실내 | exclusive
+indoors | 실내 | 안
+classroom | 교실 | 학교 교실
+bedroom | 침실 | 방
+living room | 거실 |
+kitchen | 부엌 | 주방
+bathroom | 욕실 | 화장실
+library | 도서관 | 서재
+cafe | 카페 | 찻집
+office | 사무실 | 오피스
+hallway | 복도 |
+shrine | 신사 |
+church | 교회 | 성당
+restaurant | 식당 | 레스토랑
+train interior | 전철 안 | 지하철 안
+infirmary | 양호실 | 보건실
+locker room | 탈의실 | 라커룸
+onsen | 온천 | 노천탕
+bar (place) | 바 | 술집
+
+## 장소 · 실외 | exclusive
+outdoors | 실외 | 야외, 밖
+city | 도시 | 시내
+street | 거리 | 길
+park | 공원 |
+beach | 해변 | 바닷가
+ocean | 바다 |
+forest | 숲 |
+mountain | 산 |
+field | 들판 | 초원
+flower field | 꽃밭 |
+rooftop | 옥상 |
+school | 학교 |
+alley | 골목 | 뒷골목
+bridge | 다리 |
+pool | 수영장 |
+river | 강 |
+garden | 정원 |
+train station | 기차역 | 역
+cityscape | 도시 풍경 | 시티스케이프
+castle | 성 |
+ruins | 폐허 | 유적
+snow | 눈 | 설경
+desert | 사막 |
+
+## 시간대 | exclusive
+day | 낮 |
+sunset | 노을 | 해질녘, 석양
+night | 밤 |
+evening | 저녁 |
+twilight | 황혼 |
+dawn | 새벽 | 동틀녘
+morning | 아침 |
+
+## 하늘·날씨
+blue sky | 파란 하늘 | 맑은 하늘
+cloudy sky | 흐린 하늘 | 구름 낀
+starry sky | 별이 빛나는 하늘 | 별하늘
+rain | 비 | 비 오는
+snowing | 눈 내림 | 눈 오는
+fog | 안개 |
+cherry blossoms | 벚꽃 | 사쿠라
+falling petals | 흩날리는 꽃잎 |
+autumn leaves | 단풍 | 낙엽
+moon | 달 |
+full moon | 보름달 |
+
+## 조명
+sunlight | 햇빛 | 햇살
+backlighting | 역광 | 백라이트
+light particles | 빛 입자 | 반짝이 입자
+light rays | 빛줄기 |
+sunbeam | 햇살 줄기 |
+dappled sunlight | 나뭇잎 그림자 햇빛 | 반짝이는 햇빛
+moonlight | 달빛 |
+dim lighting | 어두운 조명 |
+neon lights | 네온 | 네온사인
+lens flare | 렌즈 플레어 |
+shadow | 그림자 |
+
+## 분위기·배경 처리
+depth of field | 피사계 심도 | 아웃포커스
+blurry background | 흐린 배경 | 배경 흐림
+bokeh | 보케 |
+simple background | 단순 배경 | 심플 배경
+white background | 흰 배경 |
+gradient background | 그라데이션 배경 |
+transparent background | 투명 배경 | 알파
+scenery | 풍경 |

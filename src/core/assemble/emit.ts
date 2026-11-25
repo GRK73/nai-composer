@@ -1,0 +1,193 @@
+// 7단계 emit: 후보 → Base / 캐릭터 프롬프트 / UC / 캐릭터 UC / 위치 / 설정. 명세 5.8.
+//  Base 순서: 인원수 → 구도 → 장면 → 공통 행위 → 그림체 → (품질) → 문장
+//  캐릭터 순서: girl|boy → 외형 → 체형 → 의상 → 자세 → 역할 → 표정 → 문장
+//  각 블록은 "태그 레이어 + 줄바꿈 + 문장 레이어" (V5 하이브리드 형태)
+
+import { QUALITY_TAG_HINT, V5_QUALITY_TAGS, V5_UC_PRESETS, V5_FULL_TOKEN_LIMIT } from "../api/presets";
+import { DEFAULT_SETTINGS, type CharIndex, type GenSettings, type SceneRecipe } from "../model";
+import { estimateTokens } from "../tokens";
+import type { Collected } from "./collect";
+import type {
+  AssembledCharacter,
+  AssembleResult,
+  BaseSection,
+  Candidate,
+  CharSection,
+  LogEntry,
+  OutputBlock,
+  OutputLine,
+  Warning,
+} from "./types";
+import { weighted } from "./weight";
+
+const BASE_ORDER: BaseSection[] = ["count", "camera", "scene", "action", "style", "quality"];
+const CHAR_ORDER: CharSection[] = ["gender", "appearance", "body", "outfit", "pose", "role", "expression"];
+
+export interface EmitOptions {
+  /** 그림체 태그를 Base 맨 앞에 둘지 (명세 5.8: 설정으로 앞/뒤 선택). 기본 뒤 */
+  styleFirst?: boolean;
+}
+
+export function countTags(genders: ("girl" | "boy")[]): string[] {
+  const girls = genders.filter((g) => g === "girl").length;
+  const boys = genders.filter((g) => g === "boy").length;
+  const out: string[] = [];
+  if (boys) out.push(`${boys}boy${boys > 1 ? "s" : ""}`);
+  if (girls) out.push(`${girls}girl${girls > 1 ? "s" : ""}`);
+  return out;
+}
+
+function render(cands: Candidate[]): string {
+  const tags = cands.filter((c) => c.kind !== "sentence").map((c) => (c.kind === "raw" ? c.text : weighted(c.text, c.weight)));
+  const sentences = cands.filter((c) => c.kind === "sentence").map((c) => c.text);
+  const tagLayer = tags.join(", ");
+  if (!sentences.length) return tagLayer;
+  return tagLayer ? `${tagLayer}\n${sentences.join(" ")}` : sentences.join(" ");
+}
+
+/** 같은 블록 안 중복 태그는 첫 번째만 남기고 나머지는 흐리게 */
+function dedupe(cands: Candidate[], log: LogEntry[]): Candidate[] {
+  const seen = new Set<string>();
+  return cands.map((c) => {
+    if (c.excluded || c.kind === "sentence") return c;
+    const key = c.text.toLowerCase();
+    if (seen.has(key)) {
+      log.push({ stage: "emit", message: `중복 태그 제외: ${c.text}`, origin: c.origin });
+      return { ...c, excluded: "중복" };
+    }
+    seen.add(key);
+    return c;
+  });
+}
+
+function toLines(cands: Candidate[]): OutputLine[] {
+  return cands.map((c) => ({
+    text: c.kind === "tag" ? weighted(c.text, c.weight) : c.text,
+    kind: c.kind,
+    origin: c.origin,
+    excluded: c.excluded,
+  }));
+}
+
+function sortBy<S extends string>(cands: Candidate[], order: S[], sectionOf: (c: Candidate) => S): Candidate[] {
+  return [...cands].sort((a, b) => {
+    // 태그 → 문장 순서는 render가 나누므로 여기서는 구간 순서만
+    return order.indexOf(sectionOf(a)) - order.indexOf(sectionOf(b));
+  });
+}
+
+export function emit(recipe: SceneRecipe, collected: Collected, extra: { warnings: Warning[]; log: LogEntry[] }, opts: EmitOptions = {}): AssembleResult {
+  const warnings: Warning[] = [...collected.warnings, ...extra.warnings];
+  const log: LogEntry[] = [...collected.log, ...extra.log];
+  const settings: GenSettings = { ...DEFAULT_SETTINGS, ...(collected.style?.settings ?? {}), ...(recipe.settingsOverride ?? {}) };
+  const cands = [...collected.candidates];
+
+  // 인원수: 고유 인물 기준 (시트형은 같은 캐릭터 반복이라 1명)
+  const sheet = recipe.sheetLayout;
+  let chars = collected.characters;
+  if (sheet) {
+    const one = chars.find((c) => c.index === sheet.character);
+    if (chars.length > 1) warnings.push({ kind: "info", message: "시트형 템플릿은 캐릭터 1명만 씁니다", origins: [] });
+    chars = one ? [one] : [];
+  }
+  cands.unshift(
+    ...countTags(chars.map((c) => (c.template.model === "male" ? "boy" : "girl"))).map(
+      (text): Candidate => ({ text, kind: "tag", origin: { slotId: "auto", slotType: "auto" }, target: { field: "base", section: "count" } }),
+    ),
+  );
+
+  // Quality Tags (명세 5.6): 텍스트 슬롯이 켜져 있으면 이 요청에서만 끈다
+  let qualityHint = settings.qualityTags;
+  if (settings.qualityTags && collected.textEnabled) {
+    qualityHint = false;
+    warnings.push({ kind: "info", message: "텍스트 슬롯 때문에 Quality Tags를 껐어요 — `no text`가 들어 있음", origins: [] });
+    log.push({ stage: "emit", message: "Quality Tags 끔 (텍스트 슬롯)" });
+  }
+  if (qualityHint) {
+    cands.push({ text: V5_QUALITY_TAGS, kind: "raw", origin: { slotId: "auto", slotType: "auto" }, target: { field: "base", section: "quality" } });
+  }
+
+  const baseOrder: BaseSection[] = opts.styleFirst
+    ? ["count", "style", "camera", "scene", "action", "quality"]
+    : BASE_ORDER;
+
+  // Base
+  let baseCands = sortBy(
+    cands.filter((c) => c.target.field === "base"),
+    baseOrder,
+    (c) => (c.target.field === "base" ? c.target.section : "scene"),
+  );
+  baseCands = dedupe(baseCands, log);
+  const blocks: OutputBlock[] = [{ key: "base", title: "Base", lines: toLines(baseCands) }];
+  const base = render(baseCands.filter((c) => !c.excluded));
+
+  // 캐릭터
+  const characters: AssembledCharacter[] = [];
+  const charPrompt = new Map<CharIndex, string>();
+  for (const c of chars) {
+    let list = sortBy(
+      cands.filter((x) => x.target.field === "char" && x.target.character === c.index),
+      CHAR_ORDER,
+      (x) => (x.target.field === "char" ? x.target.section : "appearance"),
+    );
+    list = dedupe(list, log);
+    blocks.push({ key: `char${c.index}`, title: `캐릭터 ${c.index} · ${c.template.name}`, lines: toLines(list) });
+    charPrompt.set(c.index, render(list.filter((x) => !x.excluded)));
+  }
+
+  // UC
+  let ucCands = cands.filter((c) => c.target.field === "uc");
+  if (settings.ucPreset !== "none") {
+    ucCands.unshift({ text: V5_UC_PRESETS[settings.ucPreset], kind: "raw", origin: { slotId: "auto", slotType: "auto" }, target: { field: "uc" } });
+  }
+  ucCands = dedupe(ucCands, log);
+  blocks.push({ key: "uc", title: "UC", lines: toLines(ucCands) });
+  const uc = render(ucCands.filter((c) => !c.excluded));
+
+  const charUc = new Map<CharIndex, string>();
+  for (const c of chars) {
+    const list = dedupe(cands.filter((x) => x.target.field === "charUc" && x.target.character === c.index), log);
+    blocks.push({ key: `charUc${c.index}`, title: `캐릭터 ${c.index} UC`, lines: toLines(list) });
+    charUc.set(c.index, render(list.filter((x) => !x.excluded)));
+  }
+
+  // 캐릭터 박스와 위치
+  let useCoords = false;
+  if (sheet && chars[0]) {
+    const c = chars[0];
+    useCoords = true;
+    for (const box of sheet.boxes) {
+      const add = box.addTags.filter(Boolean).join(", ");
+      const prompt = [charPrompt.get(c.index) ?? "", add].filter(Boolean).join(", ") + (box.sentence ? `\n${box.sentence}` : "");
+      characters.push({ index: c.index, prompt, uc: charUc.get(c.index) ?? "", center: { x: box.x, y: box.y } });
+    }
+  } else {
+    // 3D 위치(M5)가 없으면 슬롯 순서대로, AI 자동 배치
+    for (const c of chars) characters.push({ index: c.index, prompt: charPrompt.get(c.index) ?? "", uc: charUc.get(c.index) ?? "" });
+  }
+
+  const estimated = estimateTokens(base) + characters.reduce((n, c) => n + estimateTokens(c.prompt), 0);
+  if (estimated > V5_FULL_TOKEN_LIMIT) {
+    warnings.push({ kind: "budget", message: `토큰 추정치 ${estimated}가 한도 ${V5_FULL_TOKEN_LIMIT}를 넘습니다`, origins: [] });
+  }
+  log.push({ stage: "emit", message: `Base ${baseCands.length}줄, 캐릭터 ${characters.length}박스` });
+
+  return {
+    request: {
+      base,
+      uc,
+      characters,
+      useCoords,
+      references: [],
+      settings,
+      qualityHint,
+      ucPresetHint: settings.ucPreset,
+    },
+    blocks,
+    warnings,
+    log,
+    tokens: { estimated, limit: V5_FULL_TOKEN_LIMIT },
+  };
+}
+
+export { QUALITY_TAG_HINT };

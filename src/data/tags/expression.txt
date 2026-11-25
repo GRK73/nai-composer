@@ -1,0 +1,76 @@
+// 표정 선택지 (명세 5.6). 감정 계열 = 하위 분류
+@category expression
+
+## 기쁨
+smile | 미소 | 웃음, 스마일
+light smile | 옅은 미소 | 살짝 웃음
+grin | 활짝 웃음 | 이 보이는 웃음
+laughing | 웃음 터짐 | 폭소, 깔깔
+open mouth | 입 벌림 | 벌린 입
+happy | 행복한 | 기쁜
+smug | 의기양양한 | 도야가오, 우쭐
+:d | 활짝 웃는 입 | 입 벌려 웃음
+closed eyes | 눈 감음 | 감은 눈 | conflicts=looking_at_viewer
+one eye closed | 윙크 | 한쪽 눈 감음
+teeth | 이 보임 | 치아
+
+## 수줍음
+blush | 홍조 | 볼 빨개짐
+light blush | 옅은 홍조 | 살짝 빨개짐
+embarrassed | 당황한 | 부끄러운
+shy | 수줍은 | 쑥스러운
+nervous | 긴장한 | 초조한
+sweatdrop | 땀방울 | 식은땀 표시
+
+## 화남
+angry | 화난 | 분노
+annoyed | 짜증난 | 언짢은
+frown | 찡그림 | 인상
+pout | 뾰로통 | 입 삐죽
+clenched teeth | 이 악문 | 이 꽉
+glaring | 노려봄 | 째려봄
+v-shaped eyebrows | 치켜 올린 눈썹 | 화난 눈썹
+
+## 슬픔
+sad | 슬픈 | 우울한
+crying | 우는 | 울음
+tears | 눈물 | 눈물방울
+crying with eyes open | 눈 뜨고 우는 |
+tearing up | 글썽임 | 눈물 고임, 글썽이는 눈
+frustrated | 속상한 | 답답한
+worried | 걱정스러운 | 근심
+
+## 놀람
+surprised | 놀란 | 깜짝, 충격받은, 경악
+wide-eyed | 눈 휘둥그레 | 동그래진 눈
+scared | 겁먹은 | 무서워하는
+!? | 놀람 기호 | 물음 느낌표
+
+## 무표정·기타
+expressionless | 무표정 | 포커페이스
+serious | 진지한 | 진지
+neutral face | 담담한 얼굴 | 무덤덤
+sleepy | 졸린 | 나른한
+confused | 어리둥절 | 갸우뚱
+thinking | 생각하는 | 고민
+:o | 동그란 입 | 오 입
+:3 | 고양이 입 |
+tongue out | 혀 내밀기 | 메롱
+parted lips | 살짝 벌린 입술 |
+
+## 시선 | regions=eyes
+looking at viewer | 정면 응시 | 카메라 보기, 눈 맞춤
+looking to the side | 옆을 봄 | 곁눈질
+looking up | 위를 봄 | 올려다봄
+looking down | 아래를 봄 | 내려다봄
+looking back | 뒤돌아봄 | 돌아보기 | facing=any
+looking at another | 상대를 봄 | 서로 바라봄
+eye contact | 눈 맞춤 | 마주 봄
+
+## 성인 | group=성인 r18
+aroused | 흥분한 | 달아오른
+heavy breathing | 거친 숨 | 헐떡임
+naughty face | 야한 표정 | 음란한 표정
+ahegao | 아헤가오 |
+half-closed eyes | 풀린 눈 | 반쯤 감은 눈
+drooling | 침 흘림 | 침

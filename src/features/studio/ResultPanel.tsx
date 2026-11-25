@@ -1,0 +1,148 @@
+// 오른쪽: 조립된 결과 (명세 5.3.2). 줄 색 = 출처 슬롯 색, 누르면 그 슬롯으로 이동. 제외된 것은 흐리게 + 이유.
+
+import { useEffect, useState } from "react";
+import { isOpusFree } from "../../core/api/request";
+import { backend, inApp } from "../../lib/backend";
+import { useStudio, type JobView } from "../../store/studio";
+import { originColor } from "./slotMeta";
+
+async function copy(text: string) {
+  await navigator.clipboard.writeText(text);
+}
+
+const STATUS_KO: Record<JobView["status"], string> = {
+  queued: "대기열",
+  waiting: "간격 대기",
+  running: "생성 중",
+  retrying: "재시도 준비",
+  done: "완료",
+  failed: "실패",
+  cancelled: "취소됨",
+};
+
+function Countdown({ job }: { job: JobView }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 250);
+    return () => clearInterval(t);
+  }, []);
+  if (job.status !== "waiting" || job.waitSecs === undefined || !job.waitStarted) return null;
+  const left = Math.max(0, job.waitSecs - (Date.now() - job.waitStarted) / 1000);
+  return <span className="muted"> {left.toFixed(1)}초</span>;
+}
+
+export function ResultPanel() {
+  const result = useStudio((s) => s.result);
+  const select = useStudio((s) => s.selectSlot);
+  const generate = useStudio((s) => s.generateOne);
+  const jobs = useStudio((s) => s.jobs);
+  const hasToken = useStudio((s) => s.hasToken);
+  const queue = useStudio((s) => s.queue);
+  const lastError = useStudio((s) => s.lastError);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const r = result.request;
+  const pct = Math.min(100, (result.tokens.estimated / result.tokens.limit) * 100);
+  const free = isOpusFree(r);
+  const latest = jobs.find((j) => j.status === "done" && j.path);
+
+  const doCopy = async (key: string, text: string) => {
+    await copy(text);
+    setCopied(key);
+    setTimeout(() => setCopied(null), 1200);
+  };
+  const all = [
+    `Base Prompt\n${r.base}`,
+    ...r.characters.map((c, i) => `Character Prompt ${i + 1}\n${c.prompt}\n\nCharacter UC ${i + 1}\n${c.uc}`),
+    `Undesired Content\n${r.uc}`,
+  ].join("\n\n");
+
+  return (
+    <div className="panel result">
+      <div className="token-bar" title="토큰 수는 추정치 (V5 토크나이저 미공개)">
+        <div className="fill" style={{ width: `${pct}%`, background: pct > 100 ? "var(--danger)" : undefined }} />
+        <span>
+          토큰 약 {result.tokens.estimated} / {result.tokens.limit}
+        </span>
+      </div>
+
+      {result.warnings.length > 0 && (
+        <ul className="warnings">
+          {result.warnings.map((w, i) => (
+            <li key={i} className={w.kind}>
+              {w.message}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {result.blocks.map((b) => {
+        const text = b.key === "base" ? r.base : b.key === "uc" ? r.uc : b.key.startsWith("charUc") ? r.characters.find((c) => `charUc${c.index}` === b.key)?.uc ?? "" : r.characters.find((c) => `char${c.index}` === b.key)?.prompt ?? "";
+        if (!b.lines.length) return null;
+        return (
+          <section key={b.key} className="block">
+            <header>
+              <h3>{b.title}</h3>
+              <button onClick={() => doCopy(b.key, text)}>{copied === b.key ? "복사됨" : "복사"}</button>
+            </header>
+            <div className="lines">
+              {b.lines.map((l, i) => (
+                <button
+                  key={i}
+                  className={`line ${l.kind} ${l.excluded ? "excluded" : ""}`}
+                  style={{ borderColor: originColor(l.origin) }}
+                  title={l.excluded ? `제외: ${l.excluded}` : l.origin.slotType === "auto" ? "자동" : "누르면 출처 슬롯으로"}
+                  onClick={() => l.origin.slotType !== "auto" && select(l.origin.slotId)}
+                >
+                  {l.text}
+                  {l.excluded && <em> ({l.excluded})</em>}
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      <div className="cost muted small">
+        {r.settings.width}×{r.settings.height} · {r.settings.steps} steps · 레퍼런스 {r.references.length}장 ·{" "}
+        {free ? "Opus 무료 조건 안" : "Anlas 발생 (크기 또는 steps 초과)"}
+      </div>
+
+      <div className="actions">
+        <button onClick={() => doCopy("all", all)}>{copied === "all" ? "복사됨" : "전체 복사"}</button>
+        <button className="primary" disabled={!inApp || !hasToken || queue?.paused} onClick={() => void generate()} title={!inApp ? "앱에서만 생성할 수 있습니다" : !hasToken ? "설정에서 토큰을 넣어 주세요" : ""}>
+          1장 시험
+        </button>
+        <button disabled title="변형 생성은 M3">
+          변형 N장
+        </button>
+      </div>
+      {queue?.paused && (
+        <p className="notice">
+          큐가 멈췄습니다 ({queue.pauseReason === "payment" ? "Anlas 부족 402" : queue.pauseReason === "token" ? "토큰 문제" : "사용자"}).{" "}
+          <button onClick={() => void backend.queue("resume")}>다시 시작</button>
+        </p>
+      )}
+      {lastError && <p className="error">{lastError}</p>}
+
+      {jobs.length > 0 && (
+        <div className="jobs">
+          {jobs.slice(0, 6).map((j) => (
+            <div key={j.id} className={`job ${j.status}`}>
+              <span>{STATUS_KO[j.status]}</span>
+              <Countdown job={j} />
+              <span className="muted small"> 시드 {j.seed}</span>
+              {(j.status === "queued" || j.status === "waiting") && (
+                <button className="x" onClick={() => void backend.queue("cancel", j.id)}>
+                  취소
+                </button>
+              )}
+              {j.error && <div className="error small">{j.error}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+      {latest?.path && <img className="preview" src={backend.imageUrl(latest.path)} alt="마지막 결과" />}
+    </div>
+  );
+}

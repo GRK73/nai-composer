@@ -1,0 +1,203 @@
+// 의상 선택지 (명세 5.1.4, 5.5). 하위 분류 이름 = 의상 부위 (화면에서 OutfitPart로 연결)
+@category outfit
+
+## 원피스·세트 | regions=chest,waist,hips,thighs
+school uniform | 교복 | 학생복
+serafuku | 세일러복 | 세라복, 세일러 교복
+dress | 원피스 | 드레스
+sundress | 선드레스 | 여름 원피스
+sweater dress | 니트 원피스 | 스웨터 드레스
+gown | 롱 드레스 | 이브닝 드레스 | regions=chest,waist,hips,thighs,knees,calves
+wedding dress | 웨딩드레스 | 신부 드레스 | regions=chest,waist,hips,thighs,knees,calves
+maid | 메이드복 | 메이드
+qipao | 치파오 | 차이나 드레스
+kimono | 기모노 | 일본 전통옷 | regions=chest,waist,hips,thighs,knees,calves
+yukata | 유카타 | 여름 기모노 | regions=chest,waist,hips,thighs,knees,calves
+hanbok | 한복 | 전통 한복 | regions=chest,waist,hips,thighs,knees,calves
+nun | 수녀복 | 수녀
+nurse | 간호사복 | 간호사
+police uniform | 경찰 제복 | 경찰복
+military uniform | 군복 | 밀리터리 제복
+gym uniform | 체육복 | 운동복
+track suit | 트레이닝복 | 추리닝
+pajamas | 잠옷 | 파자마
+bodysuit | 바디슈트 | 전신 슈트
+leotard | 레오타드 |
+playboy bunny | 바니걸 의상 | 바니슈트 | regions=chest,waist,hips,thighs,hairTop
+apron | 앞치마 | 에이프런 | facing=front
+overalls | 멜빵바지 | 오버롤
+
+## 상의 | regions=chest,arms
+shirt | 셔츠 |
+collared shirt | 깃 셔츠 | 와이셔츠, 카라 셔츠
+dress shirt | 드레스 셔츠 | 정장 셔츠
+t-shirt | 티셔츠 | 반팔티
+blouse | 블라우스 |
+sweater | 스웨터 | 니트
+turtleneck | 터틀넥 | 목폴라 | regions=chest,arms,neck
+sweater vest | 스웨터 조끼 | 니트 조끼
+cardigan | 가디건 | 카디건
+hoodie | 후드티 | 후드
+crop top | 크롭탑 | 배꼽티
+tank top | 탱크톱 | 민소매
+camisole | 캐미솔 | 끈나시
+tube top | 튜브톱 |
+sailor shirt | 세일러 셔츠 | 세일러 상의
+vest | 조끼 | 베스트
+off-shoulder shirt | 오프숄더 셔츠 | 어깨 트임 셔츠
+sleeveless shirt | 민소매 셔츠 | 슬리브리스
+long sleeves | 긴소매 | 긴팔 | regions=arms
+short sleeves | 짧은 소매 | 반팔 | regions=arms
+puffy sleeves | 퍼프 소매 | 퍼프 슬리브 | regions=arms
+wide sleeves | 넓은 소매 | 와이드 슬리브 | regions=arms
+detached sleeves | 분리 소매 | 떨어진 소매 | regions=arms
+sleeves past wrists | 손등 덮는 소매 | 긴 소매 | regions=arms,hands
+
+## 칼라·리본 | regions=neck facing=front leak
+sailor collar | 세일러 칼라 | 세라 카라 | facing=any
+neckerchief | 스카프 타이 | 네커치프
+necktie | 넥타이 | 타이
+bowtie | 나비넥타이 | 보타이
+neck ribbon | 목 리본 | 리본 타이
+bow | 리본 | 나비 리본 | regions=neck,hairTop
+choker | 초커 | 목걸이 초커
+collar | 목줄 | 칼라
+scarf | 목도리 | 스카프
+ascot | 애스콧 타이 |
+
+## 하의 | regions=hips,thighs
+skirt | 치마 | 스커트
+pleated skirt | 주름치마 | 플리츠 스커트
+miniskirt | 미니스커트 | 짧은 치마
+long skirt | 롱스커트 | 긴 치마 | regions=hips,thighs,knees,calves
+pencil skirt | 펜슬 스커트 | 타이트 스커트
+high-waist skirt | 하이웨스트 스커트 | | regions=waist,hips,thighs
+frilled skirt | 프릴 치마 | 프릴 스커트
+plaid skirt | 체크 치마 | 체크 스커트
+pants | 바지 | 팬츠 | regions=hips,thighs,knees,calves
+jeans | 청바지 | 진 | regions=hips,thighs,knees,calves
+shorts | 반바지 | 쇼츠
+short shorts | 핫팬츠 | 짧은 반바지
+denim shorts | 청반바지 | 데님 쇼츠
+bike shorts | 바이크 쇼츠 | 스패츠
+hakama | 하카마 | | regions=hips,thighs,knees,calves
+
+## 다리 | regions=thighs,knees,calves
+thighhighs | 니삭스 | 사이하이, 오버니삭스
+pantyhose | 팬티스타킹 | 스타킹 | regions=hips,thighs,knees,calves,feet
+kneehighs | 무릎 양말 | 니하이 | regions=knees,calves
+socks | 양말 | | regions=calves,feet
+loose socks | 루즈삭스 | 루즈 삭스 | regions=calves,feet
+leg warmers | 레그워머 | | regions=calves
+fishnets | 망사 스타킹 | 피쉬넷
+garter straps | 가터벨트 | 가터 스트랩 | regions=thighs,hips
+thigh strap | 허벅지 밴드 | 사이 스트랩 | regions=thighs
+bandaged leg | 붕대 감은 다리 | | regions=thighs,knees,calves
+
+## 신발 | regions=feet identity=low
+shoes | 신발 | 구두
+loafers | 로퍼 | 학생 구두
+mary janes | 메리제인 | 스트랩 구두
+high heels | 하이힐 | 힐
+sneakers | 운동화 | 스니커즈
+boots | 부츠 |
+knee boots | 무릎 부츠 | 롱부츠 | regions=feet,calves,knees
+thigh boots | 사이하이 부츠 | 허벅지 부츠 | regions=feet,calves,knees,thighs
+ankle boots | 앵클 부츠 |
+sandals | 샌들 |
+slippers | 슬리퍼 | 실내화
+geta | 게타 | 나막신
+uwabaki | 우와바키 | 일본 실내화
+barefoot | 맨발 | | nocolor
+
+## 허리 | regions=waist facing=any
+belt | 벨트 | 허리띠
+corset | 코르셋 | | regions=waist,chest
+sash | 장식 띠 | 새시
+obi | 오비 | 기모노 띠
+waist apron | 허리 앞치마 | | regions=waist,hips facing=front
+
+## 아우터 | regions=chest,arms,back
+jacket | 재킷 | 자켓
+blazer | 블레이저 | 교복 재킷
+coat | 코트 | | regions=chest,arms,back,waist,hips,thighs
+trench coat | 트렌치코트 | 바바리 | regions=chest,arms,back,waist,hips,thighs,knees
+lab coat | 실험복 | 흰 가운 | regions=chest,arms,back,waist,hips,thighs
+cape | 망토 | 케이프 | regions=back,chest
+cloak | 로브 망토 | 클록 | regions=back,chest,arms,hips
+open jacket | 열린 재킷 | 앞 트인 재킷
+cropped jacket | 크롭 재킷 | 짧은 재킷
+leather jacket | 가죽 재킷 | 라이더 재킷
+letterman jacket | 야구 점퍼 | 바시티 재킷
+raincoat | 우비 | 비옷 | regions=chest,arms,back,waist,hips,thighs
+shawl | 숄 | 어깨 숄 | regions=chest,back
+
+## 모자·헤어 액세서리 | regions=hairTop leak identity=mid
+hat | 모자 |
+baseball cap | 야구모자 | 캡
+beret | 베레모 |
+witch hat | 마녀 모자 |
+sun hat | 챙 넓은 모자 | 썬햇
+beanie | 비니 | 털모자
+hood | 후드 | 모자 | regions=hairTop,back
+hood up | 후드 쓴 | 후드 씀 | regions=hairTop
+maid headdress | 메이드 머리띠 | 메이드 헤드드레스
+hairband | 머리띠 | 헤어밴드
+hair ribbon | 머리 리본 | 리본
+hair bow | 머리 나비 리본 | 큰 리본
+hairclip | 머리핀 | 헤어핀, 실핀
+hair flower | 머리 꽃 장식 | 꽃 핀
+hair ornament | 머리 장식 | 헤어 장식
+scrunchie | 곱창 머리끈 | 슈슈
+tiara | 티아라 | 왕관 머리띠
+crown | 왕관 | 크라운
+veil | 베일 | 면사포
+headphones | 헤드폰 | 헤드셋
+
+## 장신구 | leak identity=mid
+necklace | 목걸이 | 네크리스 | regions=neck
+pendant | 펜던트 | | regions=neck,chest
+ring | 반지 | | regions=hands
+bracelet | 팔찌 | | regions=hands,arms
+wristwatch | 손목시계 | 시계 | regions=hands,arms
+gloves | 장갑 | | regions=hands
+elbow gloves | 긴 장갑 | 오페라 글러브 | regions=hands,arms
+fingerless gloves | 손가락 없는 장갑 | 핑거리스 장갑 | regions=hands
+armband | 완장 | 암밴드 | regions=arms
+wristband | 손목 밴드 | 리스트밴드 | regions=hands,arms
+bag | 가방 | | regions=wholeBody
+school bag | 책가방 | 학생 가방 | regions=wholeBody
+backpack | 배낭 | 백팩 | regions=back
+holding umbrella | 우산 든 | 우산 들고 | regions=hands nocolor
+
+## 속옷·수영복 | regions=chest,hips
+swimsuit | 수영복 |
+one-piece swimsuit | 원피스 수영복 |
+school swimsuit | 학교 수영복 | 스쿨 수영복
+bikini | 비키니 |
+frilled bikini | 프릴 비키니 |
+sarong | 사롱 | 랩스커트 | regions=hips,thighs
+rash guard | 래시가드 | | regions=chest,arms
+underwear | 속옷 | | group=성인 r18
+bra | 브래지어 | 브라 | regions=chest group=성인 r18
+panties | 팬티 | | regions=hips group=성인 r18
+lingerie | 란제리 | | group=성인 r18
+negligee | 네글리제 | 슬립 | group=성인 r18
+micro bikini | 마이크로 비키니 | | group=성인 r18
+slingshot swimsuit | 슬링샷 수영복 | 슬링 비키니 | group=성인 r18
+
+## 착용 상태 | nocolor identity=low regions=wholeBody
+sleeves rolled up | 소매 걷은 | 걷어 올린 소매 | regions=arms group=일반
+partially unbuttoned | 단추 몇 개 푼 | 반쯤 푼 단추 | regions=chest group=일반
+off shoulder | 어깨 드러낸 | 오프숄더 | regions=chest,arms group=일반
+wet clothes | 젖은 옷 | 젖은 | group=일반
+torn clothes | 찢어진 옷 | 찢어진 | group=일반
+open clothes | 앞이 열린 옷 | 오픈 | regions=chest group=일반
+see-through clothes | 비치는 옷 | 시스루 | group=성인 r18
+clothes lift | 옷을 들어 올린 | 옷 걷어올림 | group=성인 r18
+undressing | 옷 벗는 중 | 탈의 | group=성인 r18
+partially undressed | 반쯤 벗은 | 반탈의 | group=성인 r18
+nude | 알몸 | 나체, 누드 | group=성인 r18
+topless female | 상의 탈의 (여) | 상반신 노출 | regions=chest group=성인 r18
+bottomless | 하의 탈의 | 하반신 노출 | regions=hips group=성인 r18
+naked shirt | 셔츠만 입은 | 와이셔츠 한 장 | group=성인 r18

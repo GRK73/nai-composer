@@ -1,0 +1,4 @@
+# 이 파일을 config.toml로 복사하면 Rust 빌드 출력(수 GB)을 프로젝트 밖에 둘 수 있다.
+# 프로젝트가 OneDrive·Dropbox 같은 동기화 폴더 안에 있을 때 쓴다. config.toml은 PC마다 경로가 달라 git에 올리지 않는다.
+[build]
+target-dir = "C:/Users/<사용자>/AppData/Local/nai-composer-target"
