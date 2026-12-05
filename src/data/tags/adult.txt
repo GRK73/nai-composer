@@ -1,0 +1,206 @@
+// 성인 자세·행위 (명세 5.7: 성인 항목은 그 분류 안의 하위 그룹. CLAUDE.md 2장: 자세 › 2인 체위, 행위·상태는 독립 분류)
+// 이름은 V5 기준일(2026-06-01) Danbooru 스냅샷의 정식 태그만. 사용량 1,000건 미만은 기본 숨김.
+// interaction = 2인 장면에서 source#/target#/mutual# 역할을 줄 수 있는 행위.
+//   구도·자세 슬롯의 칩에서 "1 → 2"를 고르면 Base에 행위 태그, 캐릭터 1에 source#태그, 캐릭터 2에 target#태그가 들어간다.
+// 강제·비동의 계열 태그는 넣지 않는다 (필요하면 자유 입력).
+
+@category pose
+
+## 성인 자세 | group=성인 r18
+spread legs | 다리 벌림 | 개각
+m legs | M자 다리 | M자 개각
+legs up | 양다리 들기 | 다리 올림
+presenting own body | 몸 내보이기 | 보여주기, 유혹 자세
+top-down bottom-up | 엉덩이 치켜들기 | 엎드려 엉덩이 들기
+arched back | 등 젖힘 | 허리 젖힘
+standing split | 선 채 다리 찢기 | 스탠딩 스플릿
+
+## 2인 체위 | group=성인 r18 interaction
+missionary | 정상위 | 미셔너리
+cowgirl position | 기승위 | 카우걸
+reverse cowgirl position | 역기승위 | 리버스 카우걸
+girl on top | 여성 상위 | 위에 올라탐
+doggystyle | 후배위 | 도기스타일, 네 발
+sex from behind | 뒤에서 | 백, 후방
+prone bone | 엎드린 후배위 | 프론 본, 침대 후배위
+standing sex | 선 채로 | 입위, 스탠딩
+mating press | 교배 프레스 | 굴곡위, 메이팅 프레스
+full nelson | 풀 넬슨 | 팔 걸어 들기
+spooning | 측위 | 스푼, 옆으로 누워
+suspended congress | 들어 올린 채 | 역역주, 들박, 안아 들고
+reverse suspended congress | 뒤에서 들어 올린 채 | 뒤로 들박
+upright straddle | 마주 앉은 좌위 | 대면좌위
+reverse upright straddle | 등지고 앉은 좌위 | 배면좌위
+amazon position | 아마존 체위 | 여성 주도
+piledriver (sex) | 파일드라이버 | 거꾸로 접기
+leg lock | 다리로 감싸기 | 다리 감기
+standing missionary | 선 정상위 | 서서 마주 보고
+lotus position | 연꽃 좌위 | 로터스
+
+@category action
+
+## 애무 | group=성인 r18 interaction
+french kiss | 프렌치 키스 | 딥키스, 혀 키스
+groping | 더듬기 | 만지기
+grabbing another's breast | 가슴 잡기 | 가슴 주무르기
+grabbing from behind | 뒤에서 움켜잡기 | 뒤에서 주무르기
+breast sucking | 가슴 빨기 | 젖 빨기
+licking nipple | 젖꼭지 핥기 | 유두 핥기
+nipple tweak | 젖꼭지 꼬집기 | 유두 자극
+kissing neck | 목에 키스 | 목덜미 키스
+biting neck | 목 깨물기 |
+licking ear | 귀 핥기 |
+hand in another's panties | 팬티 속에 손 |
+hand under clothes | 옷 속에 손 | 옷 안으로
+hand on another's thigh | 허벅지에 손 |
+fingering | 손가락 애무 | 핑거링, 손가락 삽입
+fingering through clothes | 옷 위로 손가락 애무 |
+handjob | 손으로 애무 | 대딸, 핸드잡
+footjob | 발로 애무 | 풋잡
+paizuri | 가슴으로 애무 | 파이즈리, 젖치기
+pussyjob | 비비기 | 스마타, 문지르기
+thigh sex | 허벅지 사이 | 허벅지 스마타
+frottage | 맞비비기 | 프로타주
+licking | 핥기 |
+spanking | 엉덩이 때리기 | 스팽킹
+grabbing another's hair | 머리채 잡기 |
+
+## 오럴 | group=성인 r18 interaction
+fellatio | 펠라치오 | 펠라, 구강
+cunnilingus | 쿤닐링구스 | 커닐, 핥아주기
+irrumatio | 이라마치오 |
+deepthroat | 딥스로트 | 목구멍까지
+licking penis | 페니스 핥기 |
+testicle sucking | 고환 빨기 |
+69 | 식스나인 | 69
+anilingus | 아닐링구스 | 항문 핥기
+sitting on face | 얼굴 위에 앉기 | 페이스시팅, 안면기승
+
+## 성교 | group=성인 r18 interaction
+sex | 섹스 | 성교
+vaginal | 질 삽입 |
+anal | 애널 | 항문 삽입
+clothed sex | 옷 입은 채 | 착의 섹스
+tribadism | 트리바디즘 | 가위치기, 시저링
+imminent penetration | 삽입 직전 |
+imminent vaginal | 질 삽입 직전 |
+imminent anal | 애널 삽입 직전 |
+deep penetration | 깊은 삽입 |
+
+## 자위 | group=성인 r18
+masturbation | 자위 |
+female masturbation | 여성 자위 |
+male masturbation | 남성 자위 |
+clitoral stimulation | 클리토리스 자극 |
+grabbing own breast | 제 가슴 쥐기 | 자기 가슴 만지기
+hand between own legs | 다리 사이에 손 |
+crotch rub | 사타구니 비비기 | 모서리 자위
+table humping | 책상 모서리 자위 |
+pillow humping | 베개 자위 |
+humping | 허리 흔들기 | 비비기
+mutual masturbation | 서로 자위 | 맞자위 | interaction
+
+## 성인 도구 | group=성인 r18
+sex toy | 성인용품 |
+dildo | 딜도 |
+dildo riding | 딜도 위에 앉기 | 딜도 기승
+holding sex toy | 성인용품 들기 | 딜도 들기
+double dildo | 양방향 딜도 | 쌍두 딜도 | interaction
+strap-on | 스트랩온 | 페니반 | interaction
+vibrator | 바이브레이터 | 바이브
+hitachi magic wand | 전동 마사지기 | 매직 완드
+egg vibrator | 에그 바이브 | 로터
+remote control vibrator | 리모컨 바이브 |
+vibrator under clothes | 옷 속 바이브 |
+vibrator on nipple | 젖꼭지에 바이브 |
+vibrator cord | 바이브 줄 |
+anal beads | 애널 비즈 |
+butt plug | 애널 플러그 |
+sex machine | 섹스 머신 |
+object insertion | 이물 삽입 |
+vaginal object insertion | 질 이물 삽입 |
+anal object insertion | 항문 이물 삽입 |
+condom | 콘돔 |
+used condom | 사용한 콘돔 |
+condom wrapper | 콘돔 포장 |
+
+## 구속 | group=성인 r18
+bdsm | BDSM |
+bondage | 결박 | 본디지
+shibari | 긴박 | 시바리, 밧줄
+bound wrists | 손목 결박 |
+handcuffs | 수갑 |
+blindfold | 눈가리개 |
+ball gag | 볼 개그 |
+gag | 재갈 |
+leash | 목줄 | 리드줄
+restrained | 구속됨 |
+pinned | 눌러 제압 | 깔아뭉개기 | interaction
+femdom | 펨돔 | 여성 우위
+pet play | 펫 플레이 |
+
+## 절정·사정 | group=성인 r18
+orgasm | 절정 | 오르가즘, 가버림
+female orgasm | 여성 절정 |
+trembling | 떨림 | 부들부들
+female ejaculation | 시오후키 | 분수, 스쿼팅
+ejaculation | 사정 |
+ejaculating while penetrated | 삽입한 채 사정 |
+internal cumshot | 질내 사정 | 안에 사정
+cum in pussy | 질 속 정액 |
+cum in ass | 항문 속 정액 |
+cum overflow | 정액 넘침 |
+cumdrip | 정액 흘러내림 |
+cum in mouth | 입안 사정 |
+cum on tongue | 혀 위 정액 |
+swallowing | 삼킴 |
+facial | 얼굴 사정 | 안면 사정
+cum on body | 몸에 정액 |
+cum on breasts | 가슴에 정액 |
+cum on stomach | 배에 정액 |
+cum on ass | 엉덩이에 정액 |
+cum on hair | 머리카락에 정액 |
+cum on clothes | 옷에 정액 |
+cum string | 정액 실 |
+cum pool | 정액 웅덩이 |
+excessive cum | 대량 정액 |
+projectile cum | 뿜어지는 정액 |
+cum | 정액 |
+impregnation | 수정 | 임신
+after sex | 섹스 후 | 후희, 여운
+after vaginal | 질 삽입 후 |
+after anal | 애널 후 |
+after kiss | 키스 후 |
+
+## 체액·연출 | group=성인 r18
+sweat | 땀 |
+steaming body | 김 나는 몸 | 열기
+pussy juice | 애액 |
+pussy juice trail | 애액 흐름 |
+pussy juice stain | 애액 얼룩 |
+saliva | 침 |
+saliva trail | 침 실 | 침 이음
+motion lines | 움직임 선 | 모션 라인
+x-ray | 투시 | 엑스레이
+cross-section | 단면도 |
+stomach bulge | 배 불룩 |
+
+## 노출 부위 | group=성인 r18
+nipples | 젖꼭지 | 유두
+areola slip | 유륜 노출 |
+breasts out | 가슴 노출 | 가슴 꺼냄
+nipple slip | 젖꼭지 삐져나옴 |
+covered nipples | 옷 위로 비친 젖꼭지 |
+pussy | 음부 | 보지
+spread pussy | 음부 벌리기 |
+clitoris | 클리토리스 |
+cameltoe | 카멜토 | 도끼 자국
+anus | 항문 |
+spread anus | 항문 벌리기 |
+spread ass | 엉덩이 벌리기 |
+penis | 페니스 | 자지
+erection | 발기 |
+testicles | 고환 | 불알
+large penis | 큰 페니스 |
+pubic hair | 음모 | 털
+uncensored | 무수정 | 무검열

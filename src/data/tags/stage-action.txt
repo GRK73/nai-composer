@@ -1,7 +1,23 @@
 // 명세 5.9.3 장면 단계의 편집 가능한 기본 행위.
 @category action
 
-## 접촉
+## 접촉 | interaction
 hug | 포옹 | 안기
 kiss | 입맞춤 | 키스
 cuddling | 꼭 안고 있기 | 다정하게 안기
+hug from behind | 뒤에서 안기 | 백허그
+kissing cheek | 볼 뽀뽀 | 볼에 키스
+kissing forehead | 이마 키스 |
+holding hands | 손잡기 |
+interlocked fingers | 깍지 끼기 | 깍지 손
+headpat | 머리 쓰다듬기 | 쓰담
+lap pillow | 무릎베개 |
+princess carry | 공주님 안기 |
+piggyback | 업기 | 어부바
+carrying | 안아 들기 |
+sitting on lap | 무릎 위에 앉기 |
+arm around another's waist | 허리 감싸기 | 허리에 팔
+hand on another's shoulder | 어깨에 손 |
+hand on another's cheek | 볼에 손 |
+hand on another's head | 머리에 손 |
+face-to-face | 마주 보기 | 얼굴 맞대기

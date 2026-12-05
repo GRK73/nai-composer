@@ -74,6 +74,56 @@ function byCatalog(list: SelectedTag[], lookup: TagLookup): SelectedTag[] {
   return [...list].sort((a, b) => ord(a) - ord(b));
 }
 
+/** 역할 접두어 (V5 상호작용 문법) */
+export const ROLE_PREFIX = { source: "source#", target: "target#", mutual: "mutual#" } as const;
+
+function placeCompositionTag(
+  sel: SelectedTag,
+  origin: Origin,
+  out: Collected,
+  lookup: TagLookup,
+  pushSel: (sel: SelectedTag, origin: Origin, target: Candidate["target"]) => void,
+  push: (c: Candidate) => void,
+) {
+  const entry = lookup(sel.entryId);
+  const present = (i: CharIndex) => out.characters.some((c) => c.index === i);
+  const charTarget = (i: CharIndex) => ({ field: "char" as const, character: i, section: "role" as const });
+  const two = present(1) && present(2);
+  const assign = sel.assign;
+
+  // 개인 자세: 캐릭터 프롬프트로 (지정 없으면 첫 캐릭터)
+  if (entry?.category === "pose" && !entry.interaction) {
+    const wanted = assign === "c2" ? 2 : assign === "c1" ? 1 : undefined;
+    const c = (wanted && out.characters.find((x) => x.index === wanted)) || out.characters[0];
+    if (c) pushSel(sel, { ...origin, character: c.index }, { field: "char", character: c.index, section: "pose" });
+    return;
+  }
+  if (entry?.category !== "action" && !entry?.interaction) {
+    pushSel(sel, origin, { field: "base", section: "camera" });
+    return;
+  }
+
+  // 행위·2인 체위
+  if ((assign === "c1" || assign === "c2") && present(assign === "c1" ? 1 : 2)) {
+    const i: CharIndex = assign === "c1" ? 1 : 2;
+    pushSel(sel, { ...origin, character: i }, charTarget(i));
+    return;
+  }
+  pushSel(sel, origin, { field: "base", section: "action" });
+  if (!two || !entry.interaction || !assign || assign === "base" || assign === "c1" || assign === "c2") return;
+  const text = sel.color && entry.colorable ? `${sel.color} ${entry.tag}` : entry.tag;
+  const role = (i: CharIndex, prefix: string) =>
+    push({ text: `${prefix}${text}`, kind: "tag", entry, weight: sel.weight, pinned: sel.pinned, origin: { ...origin, character: i }, target: charTarget(i) });
+  if (assign === "mutual") {
+    role(1, ROLE_PREFIX.mutual);
+    role(2, ROLE_PREFIX.mutual);
+  } else {
+    const [src, dst]: [CharIndex, CharIndex] = assign === "c1>c2" ? [1, 2] : [2, 1];
+    role(src, ROLE_PREFIX.source);
+    role(dst, ROLE_PREFIX.target);
+  }
+}
+
 export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
   const out: Collected = { candidates: [], warnings: [], log: [], characters: [], textEnabled: false, japaneseText: false };
   const slots = recipe.slots.filter((s) => s.enabled);
@@ -164,22 +214,11 @@ export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
     for (const s of slot.sentences) if (s.trim()) push({ text: s.trim(), kind: "sentence", origin, target: { field: "base", section: "scene" } });
   }
 
-  // 구도 (M5 전까지는 직접 고른 구도 태그)
+  // 구도·자세·행위 (직접 고른 태그). 2인이면 칩마다 넣을 곳·역할을 고를 수 있다 (명세 5.4.4)
   for (const slot of slots) {
     if (slot.type !== "composition" || recipe.sheetLayout) continue;
     const origin: Origin = { slotId: slot.id, slotType: "composition" };
-    for (const sel of slot.tags) {
-      const entry = lookup(sel.entryId);
-      if (entry?.category === "pose") {
-        // 자세 태그는 캐릭터마다 (1인이면 그 캐릭터, 2인이면 C1에 붙이고 M5에서 판정으로 대체)
-        const c = out.characters[0];
-        if (c) pushSel(sel, { ...origin, character: c.index }, { field: "char", character: c.index, section: "pose" });
-      } else if (entry?.category === "action") {
-        pushSel(sel, origin, { field: "base", section: "action" });
-      } else {
-        pushSel(sel, origin, { field: "base", section: "camera" });
-      }
-    }
+    for (const sel of slot.tags) placeCompositionTag(sel, origin, out, lookup, pushSel, push);
   }
 
   // 텍스트·말풍선 (명세 5.6)

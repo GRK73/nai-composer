@@ -156,9 +156,14 @@ function configureAdultStages(recipe: SceneRecipe) {
   recipe.variation = {
     seeds: [],
     axes: [
-      { slotId: "slot_comp", group: "stage", options: ["hug", "kiss", "cuddling"].map((tag) => [{ entryId: entryIdOf("action", tag) }]) },
-      { slotId: "slot_expr", character: 1, group: "stage", options: ["light blush", "closed eyes", "smile"].map((tag) => [{ entryId: entryIdOf("expression", tag) }]) },
-      { slotId: "slot_outfit", character: 1, group: "stage", options: [[], [{ entryId: entryIdOf("outfit", "partially unbuttoned") }], [{ entryId: entryIdOf("outfit", "open clothes") }]] },
+      // 전: 키스·애무 → 중: 성교 → 후: 여운. 2인 행위는 source#/target#/mutual# 역할을 붙인다
+      { slotId: "slot_comp", group: "stage", options: [
+        [{ entryId: entryIdOf("action", "french kiss"), assign: "mutual" }, { entryId: entryIdOf("action", "groping"), assign: "c1>c2" }],
+        [{ entryId: entryIdOf("action", "sex"), assign: "c1>c2" }],
+        [{ entryId: entryIdOf("action", "after sex") }, { entryId: entryIdOf("action", "cuddling"), assign: "mutual" }],
+      ] },
+      { slotId: "slot_expr", character: 2, group: "stage", options: ["light blush", "heavy breathing", "half-closed eyes"].map((tag) => [{ entryId: entryIdOf("expression", tag) }]) },
+      { slotId: "slot_outfit", character: 2, group: "stage", options: [[{ entryId: entryIdOf("outfit", "partially unbuttoned") }], [{ entryId: entryIdOf("outfit", "partially undressed") }], [{ entryId: entryIdOf("outfit", "nude") }]] },
     ],
   };
 }

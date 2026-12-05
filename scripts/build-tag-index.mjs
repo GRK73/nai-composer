@@ -4,6 +4,7 @@
 //   src/data/tag-source.json                       V5 기준 스냅샷 날짜 (baseline)
 //   refs/HDiffusion__historical-danbooru-tag-counts/danbooru-YYYY-MM-DD.csv   태그,타입,사용량,"별칭" (Apache-2.0)
 //   src/data/tags/*.txt                            직접 고른 선택지 (한글 이름·별칭·메타데이터)
+//     옵션 interaction = 2인 장면에서 source#/target#/mutual# 역할을 줄 수 있는 행위
 //   src/data/tag-replacements.json                 NAI 개명·Danbooru 폐지 대체표
 // 출력
 //   src/data/generated/tag-index.json      일반 태그 색인 (기준일). 기준일 뒤에 바뀐 새 이름은 별칭으로 붙음
@@ -120,6 +121,7 @@ function parseOpts(s) {
       else if (tok === "leak") o.leakProne = true;
       else if (tok === "nocolor") o.colorable = false;
       else if (tok === "color") o.colorable = true;
+      else if (tok === "interaction") o.interaction = true;
       else throw new Error(`모르는 옵션: ${tok}`);
       continue;
     }
@@ -227,6 +229,7 @@ function buildEntries(csv, post) {
         _conflictTags: opts.conflictTags ?? [],
         ...(opts.impliesTags ? { implies: opts.impliesTags } : {}),
         exclusive: !!opts.exclusive,
+        ...(opts.interaction ? { interaction: true } : {}),
         order: entries.length, // 선택지 파일 순서 = 프롬프트 안 순서 (머리 길이 → 스타일 → 앞머리 → 색 …)
         weak: count > 0 && count < WEAK_COUNT && !NAI_TAGS.has(tag),
       });

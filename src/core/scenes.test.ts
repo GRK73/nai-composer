@@ -117,11 +117,20 @@ describe("장면 템플릿", () => {
     expect(jobs).toHaveLength(3);
     expect(jobs.map((job) => job.seed)).toEqual([2244, 2244, 2244]);
     const results = jobs.map((job) => assemble(job.recipe, db.lookup));
-    expect(results.map((result) => result.request.base)).toEqual(["2girls, full body, hug", "2girls, full body, kiss", "2girls, full body, cuddling"]);
+    expect(results.map((result) => result.request.base)).toEqual([
+      "2girls, full body, french kiss, groping",
+      "2girls, full body, sex",
+      "2girls, full body, after sex, cuddling",
+    ]);
     expect(results.map((result) => result.request.characters[0].prompt)).toEqual([
-      "girl, red hair, light blush",
-      "girl, red hair, partially unbuttoned, closed eyes",
-      "girl, red hair, open clothes, smile",
+      "girl, red hair, mutual#french kiss, source#groping",
+      "girl, red hair, source#sex",
+      "girl, red hair, mutual#cuddling",
+    ]);
+    expect(results.map((result) => result.request.characters[1].prompt)).toEqual([
+      "girl, partially unbuttoned, mutual#french kiss, target#groping, light blush",
+      "girl, partially undressed, target#sex, heavy breathing",
+      "girl, nude, mutual#cuddling, half-closed eyes",
     ]);
     expect(results.every((result) => result.warnings.every((warning) => warning.kind !== "unknown-tag"))).toBe(true);
   });

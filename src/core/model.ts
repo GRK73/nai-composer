@@ -57,12 +57,23 @@ export interface TagEntry {
   exclusive: boolean;
   /** 사용량 1,000건 미만 → 기본 숨김 (명세 4.2) */
   weak: boolean;
+  /** 2인 장면에서 source#/target#/mutual# 역할을 줄 수 있는 행위 (애무·오럴·체위·포옹 …) */
+  interaction?: boolean;
   /** 선택지 카탈로그 순서. 같은 구간 안에서 프롬프트 순서로 쓴다 (머리 길이 → 스타일 → 앞머리 → 색 …) */
   order?: number;
 }
 
+/**
+ * 구도·자세 슬롯의 자세·행위 태그를 어디에 넣을지 (2인 장면).
+ *  base: Base 공통 · c1/c2: 그 캐릭터 프롬프트에만
+ *  c1>c2 / c2>c1: Base에 행위 + 앞쪽 캐릭터 source#행위, 뒤쪽 target#행위 · mutual: Base에 행위 + 양쪽 mutual#행위
+ * 비우면 행위는 Base, 자세는 캐릭터 1. 1인 장면이면 역할은 무시하고 Base(자세는 그 캐릭터).
+ */
+export type TagAssign = "base" | "c1" | "c2" | "c1>c2" | "c2>c1" | "mutual";
+
 export interface SelectedTag {
   entryId: string;
+  assign?: TagAssign;
   weight?: number;
   /** colorable 아이템의 색 태그 접두어 ("red") */
   color?: string;

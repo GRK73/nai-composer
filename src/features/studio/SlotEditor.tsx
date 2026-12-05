@@ -14,15 +14,29 @@ import { StyleForm } from "../style/StyleForm";
 import { Composition3D } from "./Composition3D";
 import { SheetEditor } from "./SheetEditor";
 import { OutfitEditor } from "./OutfitEditor";
-import { SLOT_CATEGORIES, slotColor, slotTitle } from "./slotMeta";
+import { SLOT_CATEGORIES, assignOptions, slotColor, slotTitle } from "./slotMeta";
 
 /** 장면·구도·표정 슬롯의 칩 편집 */
-function SlotChips({ slotId, char }: { slotId: string; char?: CharIndex }) {
-  useStudio((s) => s.recipe); // 선택이 바뀌면 다시 그림
+function SlotChips({ slotId, char, roles }: { slotId: string; char?: CharIndex; roles?: boolean }) {
+  const recipe = useStudio((s) => s.recipe); // 선택이 바뀌면 다시 그림
   const list = useStudio((s) => s.selectedTagsOf)(slotId, char);
   const update = useStudio((s) => s.updateSelected);
   const remove = useStudio((s) => s.removeSelected);
-  return <SelectedChips list={list} onChange={(id, p) => update(slotId, id, p, char)} onRemove={(id) => remove(slotId, id, char)} />;
+  // 2인 장면이면 자세·행위 칩마다 넣을 곳·역할(source#/target#/mutual#)을 고른다
+  const names: Partial<Record<1 | 2, string>> = {};
+  if (roles) {
+    for (const c of recipe.slots) {
+      if (c.type === "character" && c.enabled) names[c.index] = isPlaceholder(c.source) ? `캐릭터 ${c.index}` : c.source.data.name;
+    }
+  }
+  return (
+    <SelectedChips
+      list={list}
+      onChange={(id, p) => update(slotId, id, p, char)}
+      onRemove={(id) => remove(slotId, id, char)}
+      assignOptions={roles ? (e) => assignOptions(e, names) : undefined}
+    />
+  );
 }
 
 function SlotPicker({ slot }: { slot: Slot }) {
@@ -235,7 +249,8 @@ export function SlotEditor() {
           {sheet ? <p className="muted small">시트형에서는 각 칸의 좌표와 태그를 사용합니다.</p> : <>
             <Composition3D slot={slot} />
             <details open={!use3d}><summary>구도·자세 태그 직접 선택</summary>
-              <SlotChips slotId={slot.id} />
+              <SlotChips slotId={slot.id} roles />
+              <p className="muted small">두 캐릭터가 있으면 자세·행위마다 넣을 곳을 고릅니다. "A → B"는 Base에 행위, A에 source#, B에 target#을 넣습니다.</p>
               <SlotPicker slot={slot} />
             </details>
           </>}
