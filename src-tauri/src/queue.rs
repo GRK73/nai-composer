@@ -11,7 +11,7 @@ use crate::gate::RequestGate;
 use crate::{secrets, storage};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -70,6 +70,19 @@ struct State {
     cancel_running: bool,
 }
 
+impl State {
+    fn validate_batch<'a>(&'a self, ids: impl IntoIterator<Item = &'a str>) -> Result<(), AppError> {
+        let mut seen: HashSet<&str> = self.pending.iter().map(|job| job.id.as_str()).collect();
+        seen.extend(self.running.as_deref());
+        for id in ids {
+            if !seen.insert(id) {
+                return Err(AppError::InvalidInput(format!("이미 큐에 있는 작업 id: {id}")));
+            }
+        }
+        Ok(())
+    }
+}
+
 pub struct Queue {
     state: Mutex<State>,
     wake: Notify,
@@ -116,10 +129,9 @@ impl Queue {
         let ids: Vec<String> = jobs.iter().map(|j| j.id.clone()).collect();
         {
             let mut s = self.state.lock().await;
+            // 배치 전체가 유효한지 잠금 안에서 먼저 검사한다.
+            s.validate_batch(ids.iter().map(String::as_str))?;
             for j in jobs {
-                if s.pending.iter().any(|p| p.id == j.id) || s.running.as_deref() == Some(&j.id) {
-                    return Err(AppError::InvalidInput(format!("이미 큐에 있는 작업 id: {}", j.id)));
-                }
                 Self::emit_job(app, JobEvent { id: j.id.clone(), status: "queued".into(), label: j.label.clone(), ..Default::default() });
                 s.pending.push_back(j);
             }
@@ -308,5 +320,27 @@ impl Queue {
                 Err(e) => return Outcome::Failed(e.to_string()),
             }
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_all_incoming_ids_before_enqueueing() {
+        let state = State {
+            running: Some("running".into()),
+            pending: VecDeque::from([JobInput {
+                id: "pending".into(),
+                body: Value::Null,
+                label: None,
+            }]),
+            ..State::default()
+        };
+        assert!(state.validate_batch(["new", "pending"]).is_err());
+        assert!(state.validate_batch(["new", "running"]).is_err());
+        assert!(state.validate_batch(["new", "new"]).is_err());
+        assert!(state.validate_batch(["new", "other"]).is_ok());
+        assert_eq!(state.pending.front().unwrap().id, "pending");
     }
 }

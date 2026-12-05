@@ -11,6 +11,7 @@ import {
   type StylePreset,
   type TagEntry,
 } from "../model";
+import { resolveOutfit } from "../outfit";
 import { breastTag } from "../body";
 import { entryIdOf } from "../tagdb";
 import type { Candidate, CharSection, LogEntry, Origin, Warning } from "./types";
@@ -138,28 +139,13 @@ export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
     // 의상: 템플릿 기본 의상 + 이 장면 덮어쓰기
     const ov = outfitSlot?.perCharacter[index];
     const outfitOrigin: Origin = ov ? { slotId: outfitSlot!.id, slotType: "outfit", character: index } : origin;
-    let parts = template.baseOutfit.parts;
-    let wear = template.baseOutfit.wearState;
-    if (ov) {
-      if (ov.start === "empty") {
-        parts = {};
-        wear = [];
-      } else if (ov.start === "set") {
-        const set = template.outfitSets.find((s) => s.name === ov.setName);
-        if (set) {
-          parts = set.parts;
-          wear = set.wearState;
-        } else {
-          out.warnings.push({ kind: "info", message: `착장 세트를 찾지 못해 기본 의상을 씁니다: ${ov.setName}`, origins: [outfitOrigin] });
-        }
-      }
-      parts = { ...parts, ...(ov.parts ?? {}) };
-      if (ov.wearState) wear = ov.wearState;
-    }
+    const { parts, wearState, missingSet } = resolveOutfit(template, ov);
+    if (missingSet) out.warnings.push({ kind: "info", message: `착장 세트를 찾지 못해 기본 의상을 씁니다: ${ov?.setName}`, origins: [outfitOrigin] });
     for (const part of OUTFIT_ORDER) {
-      for (const sel of byCatalog(parts[part] ?? [], lookup)) pushSel(sel, ov?.parts?.[part] ? outfitOrigin : origin, to("outfit"));
+      const source = ov?.parts?.[part] || (ov?.start === "set" && !missingSet) ? outfitOrigin : origin;
+      for (const sel of byCatalog(parts[part] ?? [], lookup)) pushSel(sel, source, to("outfit"));
     }
-    for (const sel of wear) pushSel(sel, outfitOrigin, to("outfit"));
+    for (const sel of wearState) pushSel(sel, ov?.wearState || (ov?.start === "set" && !missingSet) ? outfitOrigin : origin, to("outfit"));
 
     for (const sel of exprSlot?.perCharacter[index] ?? []) {
       pushSel(sel, { slotId: exprSlot!.id, slotType: "expression", character: index }, to("expression"));

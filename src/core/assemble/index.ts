@@ -1,6 +1,6 @@
 // 조립 파이프라인 assemble(recipe, ...) (명세 5.8). 각 단계는 순수 함수.
-// 지금 구현: 1 collect · 4 conflicts · 7 emit (M1)
-// 남은 단계는 통과만 한다: 2 derive3d(M5) · 3 visibility(M5) · 5 crossUC(M4) · 6 budget(M3)
+// 1 collect · 4 conflicts · 6 budget · 7 emit.
+// 2 derive3d(M5) · 3 visibility(M5) · 5 crossUC(M4)는 이후 연결한다.
 
 import type { SceneRecipe } from "../model";
 import { collect, type TagLookup } from "./collect";

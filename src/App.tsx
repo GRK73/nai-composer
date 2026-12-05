@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { CharacterBuilder } from "./features/character/CharacterBuilder";
 import { Settings } from "./features/settings/Settings";
+import { FlowView } from "./features/studio/FlowView";
 import { ResultPanel } from "./features/studio/ResultPanel";
 import { SlotEditor } from "./features/studio/SlotEditor";
 import { SlotList } from "./features/studio/SlotList";
@@ -43,17 +44,25 @@ function AccountChip() {
 
 export default function App() {
   const screen = useNav((s) => s.screen);
+  const recipeId = useStudio((s) => s.recipe.id);
   const setScreen = useNav((s) => s.go);
   const loadLibrary = useLibrary((s) => s.load);
   const refreshToken = useStudio((s) => s.refreshToken);
   const refreshAccount = useStudio((s) => s.refreshAccount);
   const onJob = useStudio((s) => s.onJobEvent);
   const setQueue = useStudio((s) => s.setQueue);
+  const loadVariationLimit = useStudio((s) => s.loadVariationLimit);
 
   useEffect(() => {
+    let active = true;
     const offs: (() => void)[] = [];
-    void backend.onJob(onJob).then((f) => offs.push(f));
-    void backend.onQueue(setQueue).then((f) => offs.push(f));
+    const register = (off: () => void) => { if (active) offs.push(off); else off(); };
+    const logError = (e: unknown) => devLog("error", String(e));
+    void backend.onJob(onJob).then(register).catch(logError);
+    void backend.onQueue(setQueue).then((off) => {
+      register(off);
+      if (inApp && active) void backend.queue("status").then((status) => { if (active) setQueue(status); }).catch(logError);
+    }).catch(logError);
     void (async () => {
       // DB를 먼저 열어 마이그레이션 오류가 바로 드러나게 한다
       await recentHistory(1)
@@ -62,12 +71,14 @@ export default function App() {
           devLog("error", `DB 열기 실패: ${e}`);
           useStudio.setState({ lastError: `DB 열기 실패: ${e}` });
         });
+      if (!active) return;
       void loadLibrary();
+      void loadVariationLimit().catch(logError);
       await refreshToken();
-      if (useStudio.getState().hasToken) void refreshAccount();
+      if (active && useStudio.getState().hasToken) void refreshAccount();
     })();
-    return () => offs.forEach((f) => f());
-  }, [onJob, setQueue, refreshToken, refreshAccount, loadLibrary]);
+    return () => { active = false; offs.forEach((f) => f()); };
+  }, [onJob, setQueue, refreshToken, refreshAccount, loadLibrary, loadVariationLimit]);
 
   return (
     <div className="app">
@@ -88,7 +99,7 @@ export default function App() {
       </header>
       <main>
         {screen === "studio" && (
-          <div className="studio">
+          <div className="studio" key={recipeId}>
             <SlotList />
             <SlotEditor />
             <ResultPanel />
@@ -97,17 +108,8 @@ export default function App() {
         {screen === "settings" && <Settings />}
         {screen === "character" && <CharacterBuilder />}
         {screen === "vault" && <Vault />}
-        {screen === "flow" && <Placeholder title="흐름 보기" when="M3" />}
+        {screen === "flow" && <FlowView />}
       </main>
-    </div>
-  );
-}
-
-function Placeholder({ title, when }: { title: string; when: string }) {
-  return (
-    <div className="placeholder">
-      <h2>{title}</h2>
-      <p className="muted">{when} 단계에서 만듭니다. 진행 상황은 BUILD_PLAN.md에 있습니다.</p>
     </div>
   );
 }

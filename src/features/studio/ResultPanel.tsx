@@ -1,10 +1,12 @@
 // 오른쪽: 조립된 결과 (명세 5.3.2). 줄 색 = 출처 슬롯 색, 누르면 그 슬롯으로 이동. 제외된 것은 흐리게 + 이유.
 
 import { useEffect, useState } from "react";
-import { isOpusFree } from "../../core/api/request";
+import { estimateCost, hasOpusAllowance } from "../../core/api/cost";
 import { backend, inApp } from "../../lib/backend";
 import { useStudio, type JobView } from "../../store/studio";
 import { originColor } from "./slotMeta";
+import { VariationDialog } from "./VariationDialog";
+import { MAX_SEED } from "../../core/variation";
 
 async function copy(text: string) {
   await navigator.clipboard.writeText(text);
@@ -38,12 +40,20 @@ export function ResultPanel() {
   const jobs = useStudio((s) => s.jobs);
   const hasToken = useStudio((s) => s.hasToken);
   const queue = useStudio((s) => s.queue);
+  const account = useStudio((s) => s.account);
   const lastError = useStudio((s) => s.lastError);
   const [copied, setCopied] = useState<string | null>(null);
+  const [varying, setVarying] = useState(false);
+  const [seedError, setSeedError] = useState("");
+  const seed = useStudio((s) => s.recipe.seed);
+  const setSeed = useStudio((s) => s.setSeed);
+  const recipeId = useStudio((s) => s.recipe.id);
+  const submitting = useStudio((s) => s.submitting);
+  const busy = !!queue?.running || !!queue?.pending.length;
 
   const r = result.request;
   const pct = Math.min(100, (result.tokens.estimated / result.tokens.limit) * 100);
-  const free = isOpusFree(r);
+  const cost = estimateCost(r, hasOpusAllowance(account));
   const latest = jobs.find((j) => j.status === "done" && j.path);
 
   const doCopy = async (key: string, text: string) => {
@@ -105,18 +115,32 @@ export function ResultPanel() {
 
       <div className="cost muted small">
         {r.settings.width}×{r.settings.height} · {r.settings.steps} steps · 레퍼런스 {r.references.length}장 ·{" "}
-        {free ? "Opus 무료 조건 안" : "Anlas 발생 (크기 또는 steps 초과)"}
+        예상 {cost.estimated} Anlas{cost.paid !== cost.estimated ? ` · Opus 할당량 소진 시 ${cost.paid} Anlas` : ""}
       </div>
 
+      <label className="seed-input">고정 시드
+        <input key={`${recipeId}:${seed ?? ""}`} type="number" min={1} max={MAX_SEED} step={1} defaultValue={seed}
+          placeholder="비우면 무작위" onChange={(e) => setSeedError(e.currentTarget.validity.valid ? "" : "올바른 정수 시드를 입력하세요.")}
+          onBlur={(e) => {
+            if (e.currentTarget.validity.valid) setSeed(e.currentTarget.value ? e.currentTarget.valueAsNumber : undefined);
+          }} />
+      </label>
+      {seedError && <p className="error small">{seedError}</p>}
       <div className="actions">
         <button onClick={() => doCopy("all", all)}>{copied === "all" ? "복사됨" : "전체 복사"}</button>
-        <button className="primary" disabled={!inApp || !hasToken || queue?.paused} onClick={() => void generate()} title={!inApp ? "앱에서만 생성할 수 있습니다" : !hasToken ? "설정에서 토큰을 넣어 주세요" : ""}>
+        <button className="primary" disabled={!inApp || !hasToken || queue?.paused || submitting || !!seedError} onClick={() => void generate()} title={!inApp ? "앱에서만 생성할 수 있습니다" : !hasToken ? "설정에서 토큰을 넣어 주세요" : ""}>
           1장 시험
         </button>
-        <button disabled title="변형 생성은 M3">
-          변형 N장
-        </button>
+        <button onClick={() => setVarying(true)}>변형 생성</button>
       </div>
+      {varying && <VariationDialog close={() => setVarying(false)} />}
+      {busy && (
+        <div className="row small">
+          <span>대기 {queue?.pending.length ?? 0}장 · 예상 간격 대기 약 {Math.round((queue?.pending.length ?? 0) * 11.5)}초</span>
+          {!queue?.paused && <button onClick={() => void backend.queue("pause")}>일시정지</button>}
+          <button onClick={() => void backend.queue("cancel")}>큐 모두 취소</button>
+        </div>
+      )}
       {queue?.paused && (
         <p className="notice">
           큐가 멈췄습니다 ({queue.pauseReason === "payment" ? "Anlas 부족 402" : queue.pauseReason === "token" ? "토큰 문제" : "사용자"}).{" "}
@@ -127,12 +151,13 @@ export function ResultPanel() {
 
       {jobs.length > 0 && (
         <div className="jobs">
-          {jobs.slice(0, 6).map((j) => (
+          {[...jobs.filter((j) => ["queued", "waiting", "running", "retrying"].includes(j.status)), ...jobs.filter((j) => ["done", "failed", "cancelled"].includes(j.status)).slice(0, 6)].map((j) => (
             <div key={j.id} className={`job ${j.status}`}>
               <span>{STATUS_KO[j.status]}</span>
-              <Countdown job={j} />
+              {j.status === "waiting" && <Countdown job={j} />}
+              {j.label && <span className="small"> {j.label}</span>}
               <span className="muted small"> 시드 {j.seed}</span>
-              {(j.status === "queued" || j.status === "waiting") && (
+              {(["queued", "waiting", "running", "retrying"].includes(j.status)) && (
                 <button className="x" onClick={() => void backend.queue("cancel", j.id)}>
                   취소
                 </button>

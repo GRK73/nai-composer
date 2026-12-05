@@ -631,6 +631,33 @@ label.button {
   color: var(--text);
   background: #221f3a;
 }
+.composer-dialog {
+  box-sizing: border-box;
+  width: min(42rem, calc(100% - 2rem));
+  max-height: calc(100% - 3rem);
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  overflow: auto;
+}
+.composer-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.composer-dialog > header { justify-content: space-between; margin-bottom: 1rem; }
+.composer-dialog h2 { margin: 0; }
+.composer-dialog fieldset { border: 1px solid var(--line); border-radius: 8px; }
+.composer-dialog legend { padding-inline: .35rem; }
+.template-slot + .template-slot { margin-top: .6rem; }
+.variation-option { margin-top: .45rem; padding: .35rem 0; }
+.variation-option summary { cursor: pointer; }
+.recipe-head > input { min-width: 0; flex: 1; }
+.recipe-actions { margin-bottom: .75rem; }
+.drag-handle { cursor: grab; user-select: none; color: var(--muted); }
+.slots li.drop-target { box-shadow: inset 0 -2px var(--accent); }
+.seed-input { display: flex; align-items: center; gap: .5rem; margin: .5rem 0; }
+.seed-input input { max-width: 10rem; }
+.history-cards img { width: 100%; max-height: 200px; object-fit: contain; }
+
 .vault-grid {
   display: grid;
   grid-template-columns: 260px 1fr;

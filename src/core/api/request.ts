@@ -42,7 +42,7 @@ export function buildGenerateBody(a: AssembledRequest, seed: number): RequestBod
     negative_prompt: a.uc,
     tag_hint_qt: a.qualityHint ? QUALITY_TAG_HINT : 0,
     tag_hint_uc_preset: UC_PRESET_HINT[a.ucPresetHint],
-    straight_alpha: false,
+    straight_alpha: s.transparentBackground ?? false,
     v4_prompt: {
       caption: {
         base_caption: a.base,
@@ -61,6 +61,7 @@ export function buildGenerateBody(a: AssembledRequest, seed: number): RequestBod
     // 웹 클라이언트가 함께 보내는 구형 필드
     characterPrompts: a.characters.map((c) => ({ prompt: c.prompt, uc: c.uc, center: center(c), enabled: true })),
   };
+  if (s.transparentBackground) parameters.tag_hint_transparent_background = true;
   // `image_format` 필드 이름·값은 미확인 (명세 7장 #4). PNG가 기본이라 WebP일 때만 보낸다
   if (s.imageFormat === "webp") parameters.image_format = "webp";
 

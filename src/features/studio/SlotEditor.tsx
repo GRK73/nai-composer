@@ -1,5 +1,5 @@
 // 가운데: 선택한 슬롯 편집 (명세 5.3).
-// 캐릭터 슬롯은 템플릿 복사본을 담고 외형·체형은 잠금 (고치려면 캐릭터 빌더에서). 3D(M5)·의상 덮어쓰기(M3)는 이후 단계.
+// 캐릭터 외형·체형은 빌더에서 편집하고 스튜디오에는 복사본을 넣는다.
 
 import { useState } from "react";
 import { isPlaceholder, type CharIndex, type Slot, type StylePreset, type TagEntry } from "../../core/model";
@@ -11,6 +11,7 @@ import { useStudio } from "../../store/studio";
 import { SelectedChips } from "../common/SelectedChips";
 import { TagPicker } from "../common/TagPicker";
 import { StyleForm } from "../style/StyleForm";
+import { OutfitEditor } from "./OutfitEditor";
 import { SLOT_CATEGORIES, slotColor, slotTitle } from "./slotMeta";
 
 /** 장면·구도·표정 슬롯의 칩 편집 */
@@ -50,21 +51,22 @@ function StyleEditor({ slot }: { slot: Extract<Slot, { type: "style" }> }) {
   const updateSettings = useStudio((s) => s.updateSettings);
   const setFromPreset = useStudio((s) => s.setStyleFromPreset);
   const refresh = useStudio((s) => s.refreshFromSource);
+  const keep = useStudio((s) => s.keepSnapshot);
   const styles = useLibrary((s) => s.styles);
   const saveStyle = useLibrary((s) => s.saveStyle);
   const [msg, setMsg] = useState<string | null>(null);
-  if (isPlaceholder(slot.source)) return <p>빈 자리입니다.</p>;
-  const src = slot.source;
-  const stored = styles.find((s) => s.id === src.sourceId);
-  const changed = stored && stored.updatedAt !== src.sourceUpdatedAt;
+  const src = isPlaceholder(slot.source) ? null : slot.source;
+  const stored = styles.find((s) => s.id === src?.sourceId);
+  const changed = src && stored && stored.updatedAt !== src.sourceUpdatedAt;
   const saveAsNew = async () => {
+    if (!src) return;
     const p: StylePreset = { ...structuredClone(src.data), id: newId("style"), name: src.data.name === "기본 그림체" ? "새 그림체" : `${src.data.name} 복사본` };
     const row = await saveStyle(p);
     setFromPreset(row);
     setMsg(`"${row.name}" 프리셋으로 저장했습니다`);
   };
   const overwrite = async () => {
-    if (!stored) return;
+    if (!src || !stored) return;
     const row = await saveStyle({ ...structuredClone(src.data), id: stored.id });
     setFromPreset(row);
     setMsg(`"${row.name}" 프리셋을 덮어썼습니다`);
@@ -81,7 +83,7 @@ function StyleEditor({ slot }: { slot: Extract<Slot, { type: "style" }> }) {
               if (row) setFromPreset(row);
             }}
           >
-            <option value="">{stored ? "" : `(저장 안 됨) ${src.data.name}`}</option>
+            <option value="">{stored ? "" : `(저장 안 됨) ${src?.data.name ?? "빈 자리"}`}</option>
             {styles.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -89,18 +91,18 @@ function StyleEditor({ slot }: { slot: Extract<Slot, { type: "style" }> }) {
             ))}
           </select>
         </label>
-        <button onClick={() => void saveAsNew()}>새 프리셋으로 저장</button>
+        {src && <button onClick={() => void saveAsNew()}>새 프리셋으로 저장</button>}
         {stored && <button onClick={() => void overwrite()}>프리셋 덮어쓰기</button>}
       </div>
       {changed && (
         <p className="notice">
           원본 프리셋이 바뀌었어요. <button onClick={() => refresh(slot.id, stored!)}>반영</button>{" "}
-          <span className="muted small">(그대로 두면 이 장면의 복사본을 계속 씁니다)</span>
+          <button onClick={() => keep(slot.id, stored.updatedAt)}>그대로</button>
         </p>
       )}
       {msg && <p className="small">{msg}</p>}
       <p className="muted small">여기서 고친 내용은 이 장면의 복사본에만 들어갑니다. 프리셋에 남기려면 저장하세요.</p>
-      <StyleForm preset={src.data} onChange={updateStyle} onSettings={updateSettings} />
+      {src && <StyleForm preset={src.data} onChange={updateStyle} onSettings={updateSettings} />}
     </>
   );
 }
@@ -109,13 +111,13 @@ function CharacterEditor({ slot }: { slot: Extract<Slot, { type: "character" }> 
   const characters = useLibrary((s) => s.characters);
   const setFromTemplate = useStudio((s) => s.setCharacterFromTemplate);
   const refresh = useStudio((s) => s.refreshFromSource);
+  const keep = useStudio((s) => s.keepSnapshot);
   const result = useStudio((s) => s.result);
   const openInBuilder = useCharacter((s) => s.open);
   const go = useNav((s) => s.go);
-  if (isPlaceholder(slot.source)) return <p>빈 자리입니다 ({slot.source.placeholder}). 템플릿을 고르세요.</p>;
-  const src = slot.source;
-  const stored = characters.find((c) => c.id === src.sourceId);
-  const changed = stored && stored.updatedAt !== src.sourceUpdatedAt;
+  const src = isPlaceholder(slot.source) ? null : slot.source;
+  const stored = characters.find((c) => c.id === src?.sourceId);
+  const changed = src && stored && stored.updatedAt !== src.sourceUpdatedAt;
   const block = result.blocks.find((b) => b.key === `char${slot.index}`);
   return (
     <div className="form">
@@ -129,7 +131,7 @@ function CharacterEditor({ slot }: { slot: Extract<Slot, { type: "character" }> 
               if (row) setFromTemplate(slot.index, row);
             }}
           >
-            <option value="">{stored ? "" : `(템플릿 아님) ${src.data.name}`}</option>
+            <option value="">{stored ? "" : `(템플릿 아님) ${src?.data.name ?? "빈 자리"}`}</option>
             {characters.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} · {c.data.model === "male" ? "남" : "여"}
@@ -137,20 +139,20 @@ function CharacterEditor({ slot }: { slot: Extract<Slot, { type: "character" }> 
             ))}
           </select>
         </label>
-        <button
+        {src && <button
           onClick={() => {
             openInBuilder(stored ? stored.data : src.data);
             go("character");
           }}
         >
           캐릭터 빌더에서 열기
-        </button>
+        </button>}
       </div>
       {characters.length === 0 && <p className="muted small">저장된 캐릭터 템플릿이 없습니다. 상단 "캐릭터"에서 만들고 저장하세요.</p>}
       {changed && (
         <p className="notice">
           원본 템플릿이 바뀌었어요. <button onClick={() => refresh(slot.id, stored!)}>반영</button>{" "}
-          <span className="muted small">(이 장면의 의상·표정 덮어쓰기는 유지됩니다)</span>
+          <button onClick={() => keep(slot.id, stored.updatedAt)}>그대로</button>
         </p>
       )}
       <p className="muted small">레시피에는 템플릿의 복사본이 들어갑니다. 외형·체형은 여기서 잠겨 있고, 고치려면 빌더에서 고친 뒤 "반영"을 누르세요.</p>
@@ -198,6 +200,8 @@ function TextEditor({ slot }: { slot: Extract<Slot, { type: "text" }> }) {
 
 export function SlotEditor() {
   const slot = useStudio((s) => s.recipe.slots.find((x) => x.id === s.selectedSlotId));
+  const active = useStudio((s) => s.activeChar);
+  const recipeId = useStudio((s) => s.recipe.id);
   const setScene = useStudio((s) => s.setSceneSentences);
   if (!slot) return <div className="panel center muted">왼쪽에서 슬롯을 고르세요.</div>;
   return (
@@ -210,7 +214,7 @@ export function SlotEditor() {
         <>
           <label className="form">
             장면 문장 <span className="muted">(관계·배치처럼 태그로 안 되는 것만, 한 줄에 하나)</span>
-            <textarea key={slot.id} rows={2} defaultValue={slot.sentences.join("\n")} onBlur={(e) => setScene(e.target.value)} />
+            <textarea key={`${recipeId}:${slot.id}`} rows={2} defaultValue={slot.sentences.join("\n")} onBlur={(e) => setScene(e.target.value)} />
           </label>
           <SlotChips slotId={slot.id} />
           <SlotPicker slot={slot} />
@@ -230,7 +234,7 @@ export function SlotEditor() {
           <SlotPicker slot={slot} />
         </>
       )}
-      {slot.type === "outfit" && <p className="muted">장면별 의상 덮어쓰기는 M3에서 들어옵니다. 지금은 캐릭터 템플릿의 기본 의상을 씁니다.</p>}
+      {slot.type === "outfit" && <><CharTabs /><OutfitEditor slot={slot} index={active} /></>}
       {slot.type === "text" && <TextEditor slot={slot} />}
     </div>
   );

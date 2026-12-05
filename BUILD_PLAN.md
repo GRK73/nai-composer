@@ -75,12 +75,22 @@
 - [!] 앱(SQLite)에서 저장·불러오기는 아직 직접 눌러 보지 않음 (같은 SQL을 Node SQLite로 검증만 함)
 
 ### M3 스튜디오 + 큐 — "표정 3종 변형 생성 → 기록에서 다시 열기"
-- [ ] 슬롯 타입(명세 3.4), 스냅샷 복사, 원본 변경 알림
-- [ ] 스튜디오 3단 화면, 슬롯 드래그·켜기·잠금
-- [ ] 변형 생성(축 곱, 상한 20, 비용 표시)
-- [ ] 생성 기록·레시피 스냅샷(`schemaVersion` + 마이그레이션)
-- [ ] 장면 템플릿 CRUD, 기본 제공 숨기기, 빈 자리 채우기
-- [ ] 보관함 화면
+- [x] 스튜디오 3단 화면, 슬롯 드래그·버튼 정렬·켜기·잠금, 원본 변경 시 반영·그대로, 캐릭터별 의상 덮어쓰기
+- [x] 장면·구도·표정·의상과 시드의 조합, 설정 가능한 기본 상한 20장, 비용 추정, 순차 큐에 등록
+- [x] 씬 레시피 저장, 생성 기록에서 해당 변형의 레시피·시드 복원. `schemaVersion` 마이그레이션
+- [x] 장면 템플릿 생성·편집·복제·삭제, 기본 제공 숨기기·복원, 캐릭터·그림체 빈 자리 채우기
+- [x] 기본 템플릿 SNS 프로필·투명 배경 입식·투샷. 시트형은 M4, 3D 배치는 M5, 2인 프리셋은 M6
+- [x] 보관함 통합 검색·기록 페이지, 토큰 예산에 따른 저우선순위 항목 제외 및 흐름 보기
+- [x] 헤드리스 브라우저 + SQLite로 슬롯 드래그, 템플릿 저장·숨기기·채우기, 모의 생성 완료 3건, 기록 복원 확인
+- [!] 실제 NovelAI 생성, 청구 비용, Tauri WebView에서의 신규 저장 화면은 실기 검증 전
+
+참고 자료
+
+- [dnd-kit](https://github.com/clauderic/dnd-kit/blob/main/apps/stories/stories/react/Sortable/docs/SortableDocs.mdx)에서 항목 ID와 순서 확정 시점의 관리 방식을 참고했다. 현재 구현은 WebView 드래그 이벤트와 위·아래 이동 버튼을 사용한다.
+- [InvokeAI](https://invoke-ai.github.io/InvokeAI-7/contributing/call-saved-workflow/)의 배치 확장을 참고해 조합을 만들기 전에 크기를 계산하고 조합마다 실행 요청을 만든다.
+- [ComfyUI](https://github.com/Comfy-Org/ComfyUI/blob/master/comfy_execution/jobs.py)의 작업 ID 기준 큐·기록 조회를 참고했다. 여기서는 생성 결과에 사용된 레시피 복사본과 시드를 SQLite에 보관한다.
+- [novelai-bridge](https://github.com/RhNu/novelai-bridge/blob/main/docs/anlas-pricing.md)의 공개 웹 계산 검증 자료에서 V5 Full 텍스트 생성 계수를 확인했다. [NovelAI 공식 구독 안내](https://docs.novelai.net/en/subscription/)의 Opus 조건도 적용했다.
+- [NAIWeaver](https://github.com/ststoryweaver/NAIWeaver/blob/master/docs/NOVELAI_V5_RESEARCH_AND_PLAN.md)의 투명 배경 필드 조합을 명세와 대조했다.
 
 ### M4 레퍼런스 — "시트 → 템플릿 → 2인 장면에서 섞임 없음"
 - [ ] V5 버킷 리사이즈·크롭 (SDStudio 이식), 캐시 키 재전송
@@ -119,6 +129,7 @@
 | 2026-11-26 | `npm run tauri dev`로 앱 실행 확인: 창 뜸, SQLite 마이그레이션 적용(`%APPDATA%\app.naicomposer.desktop\composer.db`), 프런트 오류 없음. 프런트 오류를 개발 콘솔로 보내는 `frontend_log` 추가 |
 | 2026-11-26 | 태그 원천을 V5 기준일(2026-06-01) 스냅샷으로 고정 (대조 #12). 선택지 `qipao` → `china dress`, 검사기에 "기준일 뒤 개명"·"기준일 뒤 새 태그" 판정 추가. tagcomplete CSV 제거. 색인 23,732개, TS 테스트 46개 |
 | 2026-12-05 | M2 완료 (앱 SQLite 저장은 미확인). 캐릭터 빌더·HEX 색·체형·의상 세트·그림체 프리셋·PNG/WebP/txt 가져오기·스튜디오 복사본 연결. 외형 카탈로그 순서 정렬. TS 테스트 75개 |
+| 2026-12-05 | M3 구현. 변형 3종 모의 요청 → SQLite 기록 3건 → 개별 레시피·시드 복원 확인. 장면 템플릿과 슬롯 편집 검증 |
 
 ---
 

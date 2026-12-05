@@ -78,6 +78,7 @@ export interface GenSettings {
   qualityTags: boolean;
   ucPreset: "none" | "light" | "heavy" | "human";
   imageFormat: "png" | "webp";
+  transparentBackground?: boolean;
 }
 
 export const DEFAULT_SETTINGS: GenSettings = {
@@ -230,6 +231,30 @@ export interface SceneRecipe {
   sheetLayout?: SheetLayout;
   settingsOverride?: Partial<GenSettings>;
   variation?: VariationPlan;
+  /** 기록에서 다시 열거나 시드를 고정할 때 사용한다. */
+  seed?: number;
+}
+
+export interface ScenePlaceholder {
+  key: string;
+  kind: "character" | "style";
+  hint?: string;
+  model?: CharacterTemplate["model"];
+}
+
+export interface SceneTemplate {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  description?: string;
+  thumbnail?: string;
+  builtIn: boolean;
+  hidden: boolean;
+  order: number;
+  recipe: SceneRecipe;
+  placeholders: ScenePlaceholder[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export function isPlaceholder(s: Snapshot<unknown> | Placeholder): s is Placeholder {

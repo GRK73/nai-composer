@@ -1,0 +1,152 @@
+import {
+  DEFAULT_SETTINGS, RECIPE_SCHEMA_VERSION, isPlaceholder, type CharIndex, type CharacterTemplate,
+  type ScenePlaceholder, type SceneRecipe, type SceneTemplate, type Slot, type Snapshot, type StylePreset,
+} from "./model";
+import { entryIdOf } from "./tagdb";
+
+function blankCharacter(index: CharIndex): CharacterTemplate {
+  return {
+    id: `tmp_char_${index}`,
+    name: `캐릭터 ${index}`,
+    model: "female",
+    palette: [],
+    appearance: [],
+    appearanceSentences: [],
+    body: { preset: "", sliders: {}, tags: [], height: { step: "normal", fine: 0 } },
+    baseOutfit: { name: "기본", parts: {}, wearState: [] },
+    outfitSets: [],
+    characterUC: [],
+    references: [],
+    notes: {},
+    refSyncHash: "",
+  };
+}
+
+function blankStyle(): StylePreset {
+  return { id: "tmp_style", name: "기본 그림체", tags: [], rawStyle: "", uc: "", styleRefs: [], settings: { ...DEFAULT_SETTINGS }, sampleImages: [] };
+}
+
+const snap = <T,>(id: string, data: T) => ({ sourceId: id, sourceUpdatedAt: "", data });
+
+export function defaultRecipe(id = `recipe_${crypto.randomUUID()}`): SceneRecipe {
+  const base = { enabled: true, locked: false };
+  return {
+    schemaVersion: RECIPE_SCHEMA_VERSION,
+    id,
+    name: "새 장면",
+    slots: [
+      { id: "slot_style", type: "style", ...base, source: snap("tmp_style", blankStyle()) },
+      { id: "slot_c1", type: "character", index: 1, ...base, source: snap("tmp_char_1", blankCharacter(1)) },
+      { id: "slot_c2", type: "character", index: 2, ...base, enabled: false, source: snap("tmp_char_2", blankCharacter(2)) },
+      { id: "slot_scene", type: "scene", ...base, tags: [], sentences: [] },
+      { id: "slot_comp", type: "composition", ...base, pins: [], removed: [], picks: {}, tags: [] },
+      { id: "slot_outfit", type: "outfit", ...base, perCharacter: {} },
+      { id: "slot_expr", type: "expression", ...base, perCharacter: {} },
+      { id: "slot_text", type: "text", ...base, bubbles: [] },
+    ],
+  };
+}
+
+export function snapshot<T extends { id: string }>(row: { data: T; updatedAt: string }): Snapshot<T> {
+  return { sourceId: row.data.id, sourceUpdatedAt: row.updatedAt, data: structuredClone(row.data) };
+}
+
+export function isSourceSlot(slot: Slot): slot is Extract<Slot, { type: "style" | "character" }> {
+  return slot.type === "style" || slot.type === "character";
+}
+
+export function pendingPlaceholders(recipe: SceneRecipe): boolean {
+  return recipe.slots.filter(isSourceSlot).some((slot) => isPlaceholder(slot.source));
+}
+
+export function makeSceneTemplate(recipe: SceneRecipe, id = `template_${crypto.randomUUID()}`): SceneTemplate {
+  const now = new Date().toISOString();
+  return {
+    schemaVersion: RECIPE_SCHEMA_VERSION, id, name: recipe.name, builtIn: false, hidden: false, order: 0,
+    recipe: structuredClone(recipe),
+    placeholders: recipe.slots.filter(isSourceSlot).flatMap((slot) => slot.enabled ? [{ key: slot.id, kind: slot.type }] : []),
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function prepareSceneTemplate(template: SceneTemplate, fixedRecipe: SceneRecipe, placeholders: ScenePlaceholder[]): SceneTemplate {
+  const recipe = structuredClone(template.recipe);
+  recipe.name = template.name;
+  delete recipe.fromTemplate;
+  for (const slot of recipe.slots.filter(isSourceSlot)) {
+    const placeholder = placeholders.find((p) => p.key === slot.id && p.kind === slot.type);
+    if (placeholder) {
+      slot.source = { placeholder: placeholder.key };
+    } else if (isPlaceholder(slot.source)) {
+      const fixed = fixedRecipe.slots.find((s) => s.id === slot.id);
+      if (slot.type === "style" && fixed?.type === "style" && !isPlaceholder(fixed.source)) slot.source = structuredClone(fixed.source);
+      if (slot.type === "character" && fixed?.type === "character" && !isPlaceholder(fixed.source)) slot.source = structuredClone(fixed.source);
+      if (isPlaceholder(slot.source)) throw new Error("고정할 슬롯에 캐릭터 또는 그림체를 넣어 주세요.");
+    }
+  }
+  return { ...template, recipe, placeholders: structuredClone(placeholders) };
+}
+
+export type SceneFills = {
+  character: Record<string, Snapshot<CharacterTemplate>>;
+  style: Record<string, Snapshot<StylePreset>>;
+};
+
+export function fillSceneTemplate(template: SceneTemplate, fills: SceneFills, id = `recipe_${crypto.randomUUID()}`): SceneRecipe {
+  const recipe = structuredClone(template.recipe);
+  recipe.id = id;
+  recipe.name = template.name;
+  recipe.fromTemplate = template.name;
+  for (const slot of recipe.slots.filter(isSourceSlot)) {
+    if (!isPlaceholder(slot.source)) continue;
+    const key = slot.source.placeholder;
+    if (slot.type === "character" && fills.character[key]) {
+      const source = fills.character[key];
+      const model = template.placeholders.find((p) => p.key === key)?.model;
+      if (model && model !== source.data.model) throw new Error("빈 자리에 지정된 캐릭터 모델을 골라 주세요.");
+      slot.source = structuredClone(source);
+      slot.locked = true;
+    }
+    if (slot.type === "style" && fills.style[key]) slot.source = structuredClone(fills.style[key]);
+  }
+  if (pendingPlaceholders(recipe)) throw new Error("모든 빈 자리를 먼저 채워 주세요.");
+  return recipe;
+}
+
+function builtIn(
+  key: string, name: string, description: string, order: number, configure: (recipe: SceneRecipe) => void,
+): SceneTemplate {
+  const id = `builtin_${key}`;
+  const recipe = defaultRecipe(id);
+  recipe.name = name;
+  configure(recipe);
+  const template = makeSceneTemplate(recipe, id);
+  return prepareSceneTemplate(
+    { ...template, builtIn: true, order, description, createdAt: "2026-12-05", updatedAt: "2026-12-05" },
+    recipe, template.placeholders,
+  );
+}
+
+export const builtInTemplates = [
+  builtIn("portrait", "SNS 프로필", "1024×1024 얼굴 클로즈업", 0, (recipe) => {
+    recipe.settingsOverride = { width: 1024, height: 1024 };
+    const composition = recipe.slots.find((slot) => slot.type === "composition");
+    if (composition) composition.tags = [{ entryId: entryIdOf("camera", "close-up") }];
+  }),
+  builtIn("transparent", "투명 배경 입식", "투명 배경에 전신 캐릭터", 1, (recipe) => {
+    recipe.settingsOverride = { transparentBackground: true };
+    const scene = recipe.slots.find((slot) => slot.type === "scene");
+    const composition = recipe.slots.find((slot) => slot.type === "composition");
+    if (scene) scene.tags = [{ entryId: entryIdOf("scene", "transparent background") }];
+    if (composition) composition.tags = [
+      { entryId: entryIdOf("camera", "full body") }, { entryId: entryIdOf("pose", "standing") },
+    ];
+  }),
+  builtIn("two_shot", "투샷", "두 캐릭터를 나란히 배치", 2, (recipe) => {
+    const second = recipe.slots.find((slot) => slot.type === "character" && slot.index === 2);
+    const scene = recipe.slots.find((slot) => slot.type === "scene");
+    if (second) second.enabled = true;
+    if (scene) scene.sentences = ["The two characters stand side by side."];
+  }),
+];

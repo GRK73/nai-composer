@@ -16,6 +16,7 @@ import type {
   LogEntry,
   OutputBlock,
   OutputLine,
+  Origin,
   Warning,
 } from "./types";
 import { weighted } from "./weight";
@@ -76,6 +77,24 @@ function sortBy<S extends string>(cands: Candidate[], order: S[], sectionOf: (c:
   });
 }
 
+function included(candidates: Candidate[]): string {
+  return render(candidates.filter((item) => !item.excluded));
+}
+
+function sheetPrompt(prompt: string, box: NonNullable<SceneRecipe["sheetLayout"]>["boxes"][number]): string {
+  const tags = box.addTags.filter(Boolean).join(", ");
+  return [prompt, tags].filter(Boolean).join(", ") + (box.sentence ? `\n${box.sentence}` : "");
+}
+
+function budgetPriority(candidate: Candidate): number {
+  if (candidate.excluded || candidate.pinned || candidate.origin.slotType === "text") return Infinity;
+  if (candidate.target.field === "char" && candidate.target.section === "outfit" && candidate.entry?.identity === "low") return 0;
+  if (candidate.target.field === "base" && candidate.target.section === "scene" &&
+      ["하늘·날씨", "조명", "분위기·배경 처리"].includes(candidate.entry?.subcategory ?? "")) return 1;
+  if (candidate.kind === "sentence") return 2;
+  return Infinity;
+}
+
 export function emit(recipe: SceneRecipe, collected: Collected, extra: { warnings: Warning[]; log: LogEntry[] }, opts: EmitOptions = {}): AssembleResult {
   const warnings: Warning[] = [...collected.warnings, ...extra.warnings];
   const log: LogEntry[] = [...collected.log, ...extra.log];
@@ -112,27 +131,45 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
     : BASE_ORDER;
 
   // Base
-  let baseCands = sortBy(
+  const baseCands = dedupe(sortBy(
     cands.filter((c) => c.target.field === "base"),
     baseOrder,
     (c) => (c.target.field === "base" ? c.target.section : "scene"),
-  );
-  baseCands = dedupe(baseCands, log);
-  const blocks: OutputBlock[] = [{ key: "base", title: "Base", lines: toLines(baseCands) }];
-  const base = render(baseCands.filter((c) => !c.excluded));
+  ), log);
+  const charLists = chars.map((c) => ({ ...c, list: dedupe(sortBy(
+    cands.filter((x) => x.target.field === "char" && x.target.character === c.index),
+    CHAR_ORDER,
+    (x) => (x.target.field === "char" ? x.target.section : "appearance"),
+  ), log) }));
 
-  // 캐릭터
+  const countTokens = () => estimateTokens(included(baseCands)) + charLists.reduce((total, { list }) => {
+    const prompt = included(list);
+    return total + (sheet ? sheet.boxes.reduce((sum, box) => sum + estimateTokens(sheetPrompt(prompt, box)), 0) : estimateTokens(prompt));
+  }, 0);
+  let estimated = countTokens();
+  if (estimated > V5_FULL_TOKEN_LIMIT) {
+    const removable = [...baseCands, ...charLists.flatMap((c) => c.list)]
+      .map((candidate) => ({ candidate, priority: budgetPriority(candidate) }))
+      .filter(({ priority }) => Number.isFinite(priority))
+      .sort((a, b) => a.priority - b.priority);
+    const origins: Origin[] = [];
+    for (const { candidate } of removable) {
+      candidate.excluded = "토큰 예산";
+      origins.push(candidate.origin);
+      log.push({ stage: "budget", message: `토큰 예산으로 제외: ${candidate.text}`, origin: candidate.origin });
+      estimated = countTokens();
+      if (estimated <= V5_FULL_TOKEN_LIMIT) break;
+    }
+    if (origins.length) warnings.push({ kind: "budget", message: `토큰 예산에 맞추기 위해 ${origins.length}개 항목을 제외했습니다`, origins });
+  }
+
+  const blocks: OutputBlock[] = [{ key: "base", title: "Base", lines: toLines(baseCands) }];
+  const base = included(baseCands);
   const characters: AssembledCharacter[] = [];
   const charPrompt = new Map<CharIndex, string>();
-  for (const c of chars) {
-    let list = sortBy(
-      cands.filter((x) => x.target.field === "char" && x.target.character === c.index),
-      CHAR_ORDER,
-      (x) => (x.target.field === "char" ? x.target.section : "appearance"),
-    );
-    list = dedupe(list, log);
-    blocks.push({ key: `char${c.index}`, title: `캐릭터 ${c.index} · ${c.template.name}`, lines: toLines(list) });
-    charPrompt.set(c.index, render(list.filter((x) => !x.excluded)));
+  for (const { index, template, list } of charLists) {
+    blocks.push({ key: `char${index}`, title: `캐릭터 ${index} · ${template.name}`, lines: toLines(list) });
+    charPrompt.set(index, included(list));
   }
 
   // UC
@@ -157,8 +194,7 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
     const c = chars[0];
     useCoords = true;
     for (const box of sheet.boxes) {
-      const add = box.addTags.filter(Boolean).join(", ");
-      const prompt = [charPrompt.get(c.index) ?? "", add].filter(Boolean).join(", ") + (box.sentence ? `\n${box.sentence}` : "");
+      const prompt = sheetPrompt(charPrompt.get(c.index) ?? "", box);
       characters.push({ index: c.index, prompt, uc: charUc.get(c.index) ?? "", center: { x: box.x, y: box.y } });
     }
   } else {
@@ -166,7 +202,6 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
     for (const c of chars) characters.push({ index: c.index, prompt: charPrompt.get(c.index) ?? "", uc: charUc.get(c.index) ?? "" });
   }
 
-  const estimated = estimateTokens(base) + characters.reduce((n, c) => n + estimateTokens(c.prompt), 0);
   if (estimated > V5_FULL_TOKEN_LIMIT) {
     warnings.push({ kind: "budget", message: `토큰 추정치 ${estimated}가 한도 ${V5_FULL_TOKEN_LIMIT}를 넘습니다`, origins: [] });
   }

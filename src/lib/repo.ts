@@ -2,9 +2,10 @@
 // 앱 안에서는 SQLite, 브라우저 미리보기에서는 localStorage를 쓴다 (화면 확인용).
 // 저장 JSON에는 schemaVersion을 넣고, 읽을 때 migrate* 함수가 빠진 필드를 채운다.
 
-import Database from "@tauri-apps/plugin-sql";
-import { DEFAULT_SETTINGS, type CharacterTemplate, type StylePreset } from "../core/model";
+import { DEFAULT_SETTINGS, RECIPE_SCHEMA_VERSION, type CharacterTemplate, type SceneRecipe, type SceneTemplate, type Slot, type StylePreset } from "../core/model";
+import { builtInTemplates, defaultRecipe, pendingPlaceholders } from "../core/scenes";
 import { inApp } from "./backend";
+import { database as db } from "./db";
 
 export const TEMPLATE_SCHEMA_VERSION = 1;
 
@@ -16,10 +17,7 @@ export interface Stored<T> {
   data: T;
 }
 
-type Table = "character_templates" | "style_presets";
-
-let dbPromise: Promise<Database> | null = null;
-const db = () => (dbPromise ??= Database.load("sqlite:composer.db"));
+type Table = "character_templates" | "style_presets" | "scene_recipes" | "scene_templates";
 
 function lsKey(table: Table) {
   return `nai-composer:${table}`;
@@ -56,6 +54,17 @@ async function save<T extends { id: string; name: string }>(table: Table, item: 
   const d = await db();
   const existing = await d.select<{ created_at: string }[]>(`SELECT created_at FROM ${table} WHERE id = $1`, [item.id]);
   const createdAt = existing[0]?.created_at ?? now;
+  if (table === "scene_templates") {
+    const { builtIn, hidden, order } = item as unknown as SceneTemplate;
+    await d.execute(
+      `INSERT INTO scene_templates (id, name, data, created_at, updated_at, built_in, hidden, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data, updated_at = excluded.updated_at,
+         built_in = excluded.built_in, hidden = excluded.hidden, sort_order = excluded.sort_order`,
+      [item.id, item.name, payload, createdAt, now, Number(builtIn), Number(hidden), order],
+    );
+    return { id: item.id, name: item.name, createdAt, updatedAt: now, data: item };
+  }
   await d.execute(
     `INSERT INTO ${table} (id, name, data, created_at, updated_at) VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data, updated_at = excluded.updated_at`,
@@ -118,7 +127,57 @@ export function migrateStyle(raw: unknown): StylePreset {
   };
 }
 
+export function migrateRecipe(raw: unknown): SceneRecipe {
+  const r = obj(raw);
+  if (!Array.isArray(r.slots)) throw new Error("저장된 레시피에 슬롯이 없습니다.");
+  if (Number(r.schemaVersion ?? 1) > RECIPE_SCHEMA_VERSION) throw new Error("더 최신 버전에서 저장된 레시피입니다.");
+  const base = defaultRecipe(String(r.id ?? "recipe_restored"));
+  const slots = r.slots.map((value: unknown): Slot => {
+    const s = obj(value);
+    const fallback = base.slots.find((slot) => slot.type === s.type && (slot.type !== "character" || slot.index === s.index));
+    if (!fallback) throw new Error("저장된 레시피에 지원하지 않는 슬롯이 있습니다.");
+    const slot = { ...fallback, ...s } as Slot;
+    if (slot.type === "style" || slot.type === "character") {
+      const source = obj(slot.source);
+      if (typeof source.placeholder === "string") return { ...slot, source: { placeholder: source.placeholder } };
+      const info = { sourceId: String(source.sourceId ?? ""), sourceUpdatedAt: String(source.sourceUpdatedAt ?? "") };
+      if (slot.type === "style") return { ...slot, source: { ...info, data: migrateStyle(source.data) } };
+      return { ...slot, source: { ...info, data: migrateCharacter(source.data) } };
+    }
+    return slot;
+  });
+  return { ...base, ...r, slots, schemaVersion: RECIPE_SCHEMA_VERSION };
+}
+
+function migrateSceneTemplate(raw: unknown): SceneTemplate {
+  const value = obj(raw);
+  return { ...value, recipe: migrateRecipe(value.recipe) } as SceneTemplate;
+}
+
 export const repo = {
+  listRecipes: () => list("scene_recipes", migrateRecipe),
+  saveRecipe: (recipe: SceneRecipe) => {
+    if (pendingPlaceholders(recipe)) throw new Error("빈 자리를 먼저 채워 주세요.");
+    return save("scene_recipes", recipe);
+  },
+  deleteRecipe: (id: string) => remove("scene_recipes", id),
+  listSceneTemplates: async () => {
+    const rows = await list("scene_templates", migrateSceneTemplate);
+    const defaults = builtInTemplates.map((t) => {
+      const override = rows.find((row) => row.id === t.id)?.data;
+      return { ...t, hidden: override?.hidden ?? t.hidden, order: override?.order ?? t.order };
+    });
+    return [...defaults, ...rows.filter((row) => !row.data.builtIn).map((row) => ({ ...row.data, createdAt: row.createdAt, updatedAt: row.updatedAt }))]
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  },
+  saveSceneTemplate: async (template: SceneTemplate) => {
+    const row = await save("scene_templates", template);
+    return { ...template, createdAt: row.createdAt, updatedAt: row.updatedAt };
+  },
+  deleteSceneTemplate: (id: string) => {
+    if (builtInTemplates.some((t) => t.id === id)) throw new Error("기본 템플릿은 숨길 수 있습니다.");
+    return remove("scene_templates", id);
+  },
   listCharacters: () => list("character_templates", migrateCharacter),
   saveCharacter: (t: CharacterTemplate) => save("character_templates", t),
   deleteCharacter: (id: string) => remove("character_templates", id),

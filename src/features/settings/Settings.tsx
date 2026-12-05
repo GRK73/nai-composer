@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { backend, inApp } from "../../lib/backend";
 import { useStudio } from "../../store/studio";
+import { MAX_VARIATION_LIMIT } from "../../core/variation";
 import source from "../../data/generated/source.json";
 
 export function Settings() {
@@ -11,6 +12,9 @@ export function Settings() {
   const refreshAccount = useStudio((s) => s.refreshAccount);
   const account = useStudio((s) => s.account);
   const [value, setValue] = useState("");
+  const limit = useStudio((s) => s.variationLimit);
+  const saveLimit = useStudio((s) => s.setVariationLimit);
+  const [limitMessage, setLimitMessage] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
   const save = async () => {
@@ -69,6 +73,20 @@ export function Settings() {
           다시 조회
         </button>
         <p className="muted small">계정 조회도 생성과 같은 줄을 서므로, 직전 호출 뒤 6~17초가 지나야 나갑니다.</p>
+      </section>
+      <section>
+        <h2>변형 생성</h2>
+        <form className="row" onSubmit={(e) => {
+          e.preventDefault();
+          const input = new FormData(e.currentTarget).get("limit");
+          void saveLimit(Number(input)).then(() => setLimitMessage("상한을 저장했습니다.")).catch((error) => setLimitMessage(String(error)));
+        }}>
+          <label>한 번에 생성할 최대 장수
+            <input key={limit} name="limit" type="number" min={1} max={MAX_VARIATION_LIMIT} defaultValue={limit} required />
+          </label>
+          <button type="submit">상한 저장</button>
+        </form>
+        {limitMessage && <p className="small" role="status">{limitMessage}</p>}
       </section>
       <section>
         <h2>태그 데이터</h2>

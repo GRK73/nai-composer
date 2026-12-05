@@ -1,4 +1,4 @@
-// 보관함 (시안 6.3). M2에서는 캐릭터 템플릿·그림체 프리셋 섹션만. 씬 레시피·장면 템플릿·생성 기록은 M3.
+// 보관함 (명세 5.12): 이름 검색과 저장 항목.
 
 import { useState } from "react";
 import { useCharacter } from "../../store/character";
@@ -6,6 +6,8 @@ import { useLibrary } from "../../store/library";
 import { useNav } from "../../store/nav";
 import { useStudio } from "../../store/studio";
 import { StylePresets } from "../style/StylePresets";
+import { SceneLibrary } from "./SceneLibrary";
+import { HistorySection } from "./HistorySection";
 
 export function Vault() {
   const characters = useLibrary((s) => s.characters);
@@ -13,7 +15,8 @@ export function Vault() {
   const setChar = useStudio((s) => s.setCharacterFromTemplate);
   const go = useNav((s) => s.go);
   const [q, setQ] = useState("");
-  const shown = characters.filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const query = q.trim().toLocaleLowerCase();
+  const shown = characters.filter((c) => c.name.toLocaleLowerCase().includes(query));
   return (
     <div className="vault">
       <input className="search" placeholder="이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -46,8 +49,9 @@ export function Vault() {
           {shown.length === 0 && <p className="muted small">저장된 캐릭터 템플릿이 없습니다.</p>}
         </div>
       </section>
-      <StylePresets />
-      <section className="vault-section muted small">씬 레시피 · 장면 템플릿 · 생성 기록 섹션은 M3에서 들어옵니다.</section>
+      <SceneLibrary query={query} />
+      <StylePresets query={query} />
+      <HistorySection key={query} query={query} />
     </div>
   );
 }

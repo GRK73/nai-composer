@@ -14,7 +14,7 @@ function blankPreset(): StylePreset {
   return { id: newId("style"), name: "새 그림체", tags: [], rawStyle: "", uc: "", styleRefs: [], settings: { ...DEFAULT_SETTINGS }, sampleImages: [] };
 }
 
-export function StylePresets() {
+export function StylePresets({ query = "" }: { query?: string }) {
   const styles = useLibrary((s) => s.styles);
   const saveStyle = useLibrary((s) => s.saveStyle);
   const deleteStyle = useLibrary((s) => s.deleteStyle);
@@ -33,6 +33,7 @@ export function StylePresets() {
     setMsg(null);
   };
   const stored = draft && styles.find((s) => s.id === draft.id);
+  const visible = styles.filter((s) => s.name.toLocaleLowerCase().includes(query));
 
   const importFiles = async (files: FileList | File[]) => {
     setImportNote(null);
@@ -86,7 +87,7 @@ export function StylePresets() {
       {importNote && <p className="notice small">{importNote}</p>}
       <div className="vault-grid">
         <ul className="vault-list">
-          {styles.map((s) => (
+          {visible.map((s) => (
             <li key={s.id} className={draft?.id === s.id ? "on" : ""}>
               <button className="slot-name" onClick={() => (setDraft(structuredClone(s.data)), setDirty(false), setMsg(null), setImportNote(null))}>
                 {s.data.sampleImages[0] && <img src={s.data.sampleImages[0]} alt="" className="thumb" />}
@@ -95,7 +96,7 @@ export function StylePresets() {
               </button>
             </li>
           ))}
-          {styles.length === 0 && <li className="muted small">아직 저장된 프리셋이 없습니다.</li>}
+          {visible.length === 0 && <li className="muted small">표시할 프리셋이 없습니다.</li>}
         </ul>
         {draft ? (
           <div className="vault-editor">

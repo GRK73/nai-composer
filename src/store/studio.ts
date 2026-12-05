@@ -6,81 +6,26 @@ import { assemble } from "../core/assemble";
 import type { AssembleResult, AssembledRequest } from "../core/assemble/types";
 import { buildGenerateBody, randomSeed } from "../core/api/request";
 import {
-  DEFAULT_SETTINGS,
-  RECIPE_SCHEMA_VERSION,
   isPlaceholder,
   type CharIndex,
   type CharacterTemplate,
-  type OutfitPart,
+  type OutfitOverride,
   type SceneRecipe,
+  type SceneTemplate,
   type SelectedTag,
   type Slot,
   type StylePreset,
   type TagEntry,
   type TextBubble,
+  type VariationPlan,
 } from "../core/model";
+import { getOutfitTagList } from "../core/outfit";
+import { defaultRecipe, pendingPlaceholders, snapshot } from "../core/scenes";
+import { DEFAULT_VARIATION_LIMIT, expandVariations, MAX_VARIATION_LIMIT } from "../core/variation";
 import { tagDb } from "../data/loadTagDb";
 import { backend, newJobId, type JobEvent, type QueueSnapshot, type Account } from "../lib/backend";
-import { addHistory } from "../lib/db";
+import { addHistory, readSetting, writeSetting } from "../lib/db";
 import type { Stored } from "../lib/repo";
-
-export const OUTFIT_PART_OF: Record<string, OutfitPart | "wear"> = {
-  "원피스·세트": "top",
-  상의: "top",
-  "칼라·리본": "collar",
-  하의: "bottom",
-  다리: "legwear",
-  신발: "shoes",
-  허리: "waist",
-  아우터: "outer",
-  "모자·헤어 액세서리": "headwear",
-  장신구: "jewelry",
-  "속옷·수영복": "other",
-  "착용 상태": "wear",
-};
-
-function blankCharacter(index: CharIndex): CharacterTemplate {
-  return {
-    id: `tmp_char_${index}`,
-    name: `캐릭터 ${index}`,
-    model: "female",
-    palette: [],
-    appearance: [],
-    appearanceSentences: [],
-    body: { preset: "", sliders: {}, tags: [], height: { step: "normal", fine: 0 } },
-    baseOutfit: { name: "기본", parts: {}, wearState: [] },
-    outfitSets: [],
-    characterUC: [],
-    references: [],
-    notes: {},
-    refSyncHash: "",
-  };
-}
-
-function blankStyle(): StylePreset {
-  return { id: "tmp_style", name: "기본 그림체", tags: [], rawStyle: "", uc: "", styleRefs: [], settings: { ...DEFAULT_SETTINGS }, sampleImages: [] };
-}
-
-const snap = <T,>(id: string, data: T) => ({ sourceId: id, sourceUpdatedAt: new Date().toISOString(), data });
-
-export function defaultRecipe(): SceneRecipe {
-  const base = { enabled: true, locked: false };
-  return {
-    schemaVersion: RECIPE_SCHEMA_VERSION,
-    id: "recipe_draft",
-    name: "새 장면",
-    slots: [
-      { id: "slot_style", type: "style", ...base, source: snap("tmp_style", blankStyle()) },
-      { id: "slot_c1", type: "character", index: 1, ...base, source: snap("tmp_char_1", blankCharacter(1)) },
-      { id: "slot_c2", type: "character", index: 2, ...base, enabled: false, source: snap("tmp_char_2", blankCharacter(2)) },
-      { id: "slot_scene", type: "scene", ...base, tags: [], sentences: [] },
-      { id: "slot_comp", type: "composition", ...base, pins: [], removed: [], picks: {}, tags: [] },
-      { id: "slot_outfit", type: "outfit", ...base, perCharacter: {} },
-      { id: "slot_expr", type: "expression", ...base, perCharacter: {} },
-      { id: "slot_text", type: "text", ...base, bubbles: [] },
-    ],
-  };
-}
 
 export interface JobView {
   id: string;
@@ -107,11 +52,7 @@ function targetList(slot: Slot, entry: TagEntry, char: CharIndex): SelectedTag[]
       const c = slot.source.data;
       if (entry.category === "appearance") return c.appearance;
       if (entry.category === "body") return c.body.tags;
-      if (entry.category === "outfit") {
-        const part = OUTFIT_PART_OF[entry.subcategory] ?? "other";
-        if (part === "wear") return c.baseOutfit.wearState;
-        return (c.baseOutfit.parts[part] ??= []);
-      }
+      if (entry.category === "outfit") return getOutfitTagList(c.baseOutfit, entry);
       return undefined;
     }
     case "scene":
@@ -126,6 +67,7 @@ function targetList(slot: Slot, entry: TagEntry, char: CharIndex): SelectedTag[]
 
 interface StudioState {
   recipe: SceneRecipe;
+  templateDraft: SceneTemplate | null;
   selectedSlotId: string;
   /** 표정 슬롯 등에서 편집 중인 캐릭터 */
   activeChar: CharIndex;
@@ -138,6 +80,9 @@ interface StudioState {
   jobs: JobView[];
   pending: Record<string, Pending>;
   lastError: string | null;
+  submitting: boolean;
+  variationLimit: number;
+  historyRevision: number;
 
   selectSlot: (id: string) => void;
   setActiveChar: (c: CharIndex) => void;
@@ -153,8 +98,17 @@ interface StudioState {
   updateCharacter: (index: CharIndex, patch: Partial<Pick<CharacterTemplate, "name" | "model">> & { heightStep?: "short" | "normal" | "tall"; characterUC?: string[] }) => void;
   setSceneSentences: (text: string) => void;
   setBubbles: (b: TextBubble[]) => void;
-  moveSlot: (id: string, dir: -1 | 1) => void;
+  moveSlot: (id: string, index: number) => void;
   resetRecipe: () => void;
+  openRecipe: (recipe: SceneRecipe) => void;
+  editTemplate: (template: SceneTemplate) => void;
+  renameRecipe: (name: string) => void;
+  setSeed: (seed?: number) => void;
+  setVariation: (plan: VariationPlan) => void;
+  setOutfit: (index: CharIndex, value?: OutfitOverride) => void;
+  keepSnapshot: (slotId: string, updatedAt: string) => void;
+  loadVariationLimit: () => Promise<void>;
+  setVariationLimit: (limit: number) => Promise<void>;
   /** 저장된 템플릿을 복사해서 캐릭터 슬롯에 넣는다 (참조가 아니라 복사본) */
   setCharacterFromTemplate: (index: CharIndex, stored: Stored<CharacterTemplate>) => void;
   setStyleFromPreset: (stored: Stored<StylePreset>) => void;
@@ -164,6 +118,7 @@ interface StudioState {
   refreshToken: () => Promise<void>;
   refreshAccount: () => Promise<void>;
   generateOne: () => Promise<void>;
+  generateVariations: (plan: VariationPlan) => Promise<void>;
   onJobEvent: (e: JobEvent) => void;
   setQueue: (q: QueueSnapshot) => void;
 }
@@ -179,9 +134,38 @@ export const useStudio = create<StudioState>()(
         fn(s as StudioState);
         (s as StudioState).result = reassemble((s as StudioState).recipe);
       });
+    const submit = async (plans: { recipe: SceneRecipe; seed: number; assembled: AssembledRequest }[]) => {
+      if (get().submitting) return;
+      if (plans.some(({ recipe }) => pendingPlaceholders(recipe))) throw new Error("빈 자리를 먼저 채워 주세요.");
+      const jobs = plans.map((plan, i) => ({
+        id: newJobId(),
+        plan: structuredClone(plan),
+        label: plans.length > 1 ? `${plan.recipe.name} · ${i + 1}/${plans.length}` : plan.recipe.name,
+        body: buildGenerateBody(plan.assembled, plan.seed),
+      }));
+      const ids = new Set(jobs.map((job) => job.id));
+      set((s) => {
+        s.submitting = true;
+        s.lastError = null;
+        for (const { id, plan } of jobs) s.pending[id] = plan;
+        s.jobs.unshift(...jobs.map(({ id, label, plan }) => ({ id, label, seed: plan.seed, status: "queued" as const })));
+      });
+      try {
+        await backend.enqueue(jobs.map(({ id, label, body }) => ({ id, label, body })));
+      } catch (error) {
+        set((s) => {
+          s.jobs = s.jobs.filter((job) => !ids.has(job.id));
+          for (const id of ids) delete s.pending[id];
+        });
+        throw error;
+      } finally {
+        set((s) => void (s.submitting = false));
+      }
+    };
     const initial = defaultRecipe();
     return {
       recipe: initial,
+      templateDraft: null,
       selectedSlotId: "slot_c1",
       activeChar: 1,
       result: reassemble(initial),
@@ -193,6 +177,9 @@ export const useStudio = create<StudioState>()(
       jobs: [],
       pending: {},
       lastError: null,
+      submitting: false,
+      variationLimit: DEFAULT_VARIATION_LIMIT,
+      historyRevision: 0,
 
       selectSlot: (id) =>
         set((s) => {
@@ -204,7 +191,12 @@ export const useStudio = create<StudioState>()(
       toggleSlotEnabled: (id) =>
         mutate((s) => {
           const slot = s.recipe.slots.find((x) => x.id === id);
-          if (slot) slot.enabled = !slot.enabled;
+          if (!slot) return;
+          slot.enabled = !slot.enabled;
+          if (slot.type === "character" && !slot.enabled && s.activeChar === slot.index) {
+            const active = s.recipe.slots.find((x) => x.type === "character" && x.enabled);
+            if (active?.type === "character") s.activeChar = active.index;
+          }
         }),
       toggleSlotLocked: (id) =>
         set((s) => {
@@ -306,25 +298,61 @@ export const useStudio = create<StudioState>()(
           const slot = s.recipe.slots.find((x) => x.type === "text");
           if (slot?.type === "text") slot.bubbles = b;
         }),
-      moveSlot: (id, dir) =>
+      moveSlot: (id, index) =>
         mutate((s) => {
-          const i = s.recipe.slots.findIndex((x) => x.id === id);
-          const j = i + dir;
-          if (i < 0 || j < 0 || j >= s.recipe.slots.length) return;
-          const [x] = s.recipe.slots.splice(i, 1);
-          s.recipe.slots.splice(j, 0, x);
+          const from = s.recipe.slots.findIndex((slot) => slot.id === id);
+          if (from < 0 || index < 0 || index >= s.recipe.slots.length || from === index) return;
+          const [slot] = s.recipe.slots.splice(from, 1);
+          s.recipe.slots.splice(index, 0, slot);
         }),
-      resetRecipe: () =>
+      resetRecipe: () => get().openRecipe(defaultRecipe()),
+      openRecipe: (recipe) =>
         mutate((s) => {
-          s.recipe = defaultRecipe();
-          s.selectedSlotId = "slot_c1";
+          s.recipe = structuredClone(recipe);
+          s.templateDraft = null;
+          const first = recipe.slots.find((slot) => slot.type === "character" && slot.enabled) ?? recipe.slots[0];
+          s.selectedSlotId = first?.id ?? "";
+          s.activeChar = first?.type === "character" ? first.index : 1;
+          s.lastError = null;
         }),
+      editTemplate: (template) => {
+        get().openRecipe(template.recipe);
+        set({ templateDraft: structuredClone(template) });
+      },
+      renameRecipe: (name) => set((s) => void (s.recipe.name = name)),
+      setSeed: (seed) => set((s) => void (s.recipe.seed = seed)),
+      setVariation: (plan) => set((s) => void (s.recipe.variation = structuredClone(plan))),
+      setOutfit: (index, value) =>
+        mutate((s) => {
+          const slot = s.recipe.slots.find((x) => x.type === "outfit");
+          if (slot?.type !== "outfit") return;
+          if (value) slot.perCharacter[index] = value;
+          else delete slot.perCharacter[index];
+        }),
+      keepSnapshot: (slotId, updatedAt) =>
+        set((s) => {
+          const slot = s.recipe.slots.find((x) => x.id === slotId);
+          if (slot && (slot.type === "style" || slot.type === "character") && !isPlaceholder(slot.source)) slot.source.sourceUpdatedAt = updatedAt;
+        }),
+      loadVariationLimit: async () => {
+        const saved = await readSetting("variationLimit");
+        const value = Number(saved);
+        if (Number.isInteger(value) && value >= 1 && value <= MAX_VARIATION_LIMIT) set({ variationLimit: value });
+      },
+      setVariationLimit: async (limit) => {
+        if (!Number.isInteger(limit) || limit < 1 || limit > MAX_VARIATION_LIMIT) {
+          throw new Error(`상한은 1~${MAX_VARIATION_LIMIT}장 사이의 정수여야 합니다.`);
+        }
+        await writeSetting("variationLimit", String(limit));
+        set({ variationLimit: limit });
+      },
       setCharacterFromTemplate: (index, stored) =>
         mutate((s) => {
           const slot = s.recipe.slots.find((x) => x.type === "character" && x.index === index);
           if (slot?.type !== "character") return;
-          slot.source = { sourceId: stored.id, sourceUpdatedAt: stored.updatedAt, data: structuredClone(stored.data) };
+          slot.source = snapshot(stored);
           slot.enabled = true;
+          slot.locked = true;
           s.selectedSlotId = slot.id;
           s.activeChar = index;
         }),
@@ -332,7 +360,7 @@ export const useStudio = create<StudioState>()(
         mutate((s) => {
           const slot = s.recipe.slots.find((x) => x.type === "style");
           if (slot?.type !== "style") return;
-          slot.source = { sourceId: stored.id, sourceUpdatedAt: stored.updatedAt, data: structuredClone(stored.data) };
+          slot.source = snapshot(stored);
           slot.enabled = true;
         }),
       refreshFromSource: (slotId, stored) =>
@@ -340,7 +368,8 @@ export const useStudio = create<StudioState>()(
           const slot = s.recipe.slots.find((x) => x.id === slotId);
           if (!slot || (slot.type !== "character" && slot.type !== "style")) return;
           // 의상·표정 덮어쓰기는 다른 슬롯에 있으므로 그대로 유지된다
-          (slot as { source: unknown }).source = { sourceId: stored.id, sourceUpdatedAt: stored.updatedAt, data: structuredClone(stored.data) };
+          if (slot.type === "character" && "model" in stored.data) slot.source = snapshot({ data: stored.data, updatedAt: stored.updatedAt });
+          if (slot.type === "style" && "settings" in stored.data) slot.source = snapshot({ data: stored.data, updatedAt: stored.updatedAt });
         }),
 
       refreshToken: async () => {
@@ -368,26 +397,21 @@ export const useStudio = create<StudioState>()(
       },
       generateOne: async () => {
         const { recipe, result } = get();
-        if (result.warnings.some((w) => w.kind === "placeholder")) {
-          set((s) => void (s.lastError = "빈 자리를 먼저 채워 주세요"));
-          return;
-        }
-        const seed = randomSeed();
-        const id = newJobId();
-        const body = buildGenerateBody(result.request, seed);
-        set((s) => {
-          s.lastError = null;
-          s.pending[id] = { recipe: structuredClone(recipe), assembled: structuredClone(result.request), seed };
-          s.jobs.unshift({ id, status: "queued", seed, label: recipe.name });
-        });
+        const seed = recipe.seed ?? randomSeed();
         try {
-          await backend.enqueue([{ id, body, label: recipe.name }]);
+          await submit([{ recipe: { ...recipe, seed, variation: undefined }, assembled: result.request, seed }]);
         } catch (e) {
-          set((s) => {
-            s.lastError = String(e);
-            s.jobs = s.jobs.filter((j) => j.id !== id);
-            delete s.pending[id];
-          });
+          set({ lastError: String(e) });
+        }
+      },
+      generateVariations: async (plan) => {
+        const { recipe, variationLimit } = get();
+        try {
+          const variants = expandVariations(recipe, plan, variationLimit, tagDb.lookup);
+          await submit(variants.map((variant) => ({ ...variant, assembled: reassemble(variant.recipe).request })));
+        } catch (e) {
+          set({ lastError: String(e) });
+          throw e;
         }
       },
       onJobEvent: (e) => {
@@ -405,9 +429,9 @@ export const useStudio = create<StudioState>()(
         if (e.status === "done" && e.path) {
           const p = get().pending[e.id];
           if (p) {
-            addHistory({ id: e.id, jobId: e.id, imagePath: e.path, format: e.format ?? "png", seed: p.seed, recipe: p.recipe, assembled: p.assembled }).catch((err) =>
-              set((s) => void (s.lastError = `기록 저장 실패: ${err}`)),
-            );
+            void addHistory({ id: e.id, jobId: e.id, imagePath: e.path, format: e.format ?? "png", seed: p.seed, recipe: p.recipe, assembled: p.assembled })
+              .then(() => set((s) => void s.historyRevision++))
+              .catch((err) => set({ lastError: `기록 저장 실패: ${err}` }));
           }
         }
         if (e.status === "done" || e.status === "failed" || e.status === "cancelled") {

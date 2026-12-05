@@ -9,7 +9,7 @@ import { entryIdOf } from "../core/tagdb";
 import { tagDb } from "../data/loadTagDb";
 import { newId } from "../lib/repo";
 import { useLibrary } from "./library";
-import { OUTFIT_PART_OF } from "./studio";
+import { OUTFIT_PART_OF } from "../core/outfit";
 
 export type BuilderStep = 1 | 2 | 3 | 4 | 5 | 6;
 
