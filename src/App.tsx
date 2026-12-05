@@ -1,15 +1,17 @@
 // 앱 껍데기: 전역 상단 바 + 화면 전환 (CLAUDE.md 6장)
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { CharacterBuilder } from "./features/character/CharacterBuilder";
 import { Settings } from "./features/settings/Settings";
 import { ResultPanel } from "./features/studio/ResultPanel";
 import { SlotEditor } from "./features/studio/SlotEditor";
 import { SlotList } from "./features/studio/SlotList";
+import { Vault } from "./features/vault/Vault";
 import { backend, devLog, inApp } from "./lib/backend";
 import { recentHistory } from "./lib/db";
+import { useLibrary } from "./store/library";
+import { useNav, type Screen } from "./store/nav";
 import { useStudio } from "./store/studio";
-
-type Screen = "studio" | "character" | "vault" | "flow" | "settings";
 
 const SCREENS: { key: Screen; label: string }[] = [
   { key: "studio", label: "스튜디오" },
@@ -40,7 +42,9 @@ function AccountChip() {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>("studio");
+  const screen = useNav((s) => s.screen);
+  const setScreen = useNav((s) => s.go);
+  const loadLibrary = useLibrary((s) => s.load);
   const refreshToken = useStudio((s) => s.refreshToken);
   const refreshAccount = useStudio((s) => s.refreshAccount);
   const onJob = useStudio((s) => s.onJobEvent);
@@ -58,11 +62,12 @@ export default function App() {
           devLog("error", `DB 열기 실패: ${e}`);
           useStudio.setState({ lastError: `DB 열기 실패: ${e}` });
         });
+      void loadLibrary();
       await refreshToken();
       if (useStudio.getState().hasToken) void refreshAccount();
     })();
     return () => offs.forEach((f) => f());
-  }, [onJob, setQueue, refreshToken, refreshAccount]);
+  }, [onJob, setQueue, refreshToken, refreshAccount, loadLibrary]);
 
   return (
     <div className="app">
@@ -90,8 +95,8 @@ export default function App() {
           </div>
         )}
         {screen === "settings" && <Settings />}
-        {screen === "character" && <Placeholder title="캐릭터 빌더" when="M2" />}
-        {screen === "vault" && <Placeholder title="보관함" when="M3" />}
+        {screen === "character" && <CharacterBuilder />}
+        {screen === "vault" && <Vault />}
         {screen === "flow" && <Placeholder title="흐름 보기" when="M3" />}
       </main>
     </div>

@@ -454,3 +454,236 @@ label.check {
 .settings .row input {
   flex: 1;
 }
+
+/* ── M2: 캐릭터 빌더 · 그림체 · 보관함 ── */
+.panel h3 {
+  font-size: 13px;
+  margin: 10px 0 6px;
+}
+.done {
+  color: var(--c-outfit);
+  margin-left: 4px;
+}
+.color-row label .row {
+  align-items: center;
+}
+.color-row input[type="color"] {
+  width: 38px;
+  height: 30px;
+  padding: 2px;
+}
+.color-preview {
+  flex-basis: 100%;
+}
+.preset-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 116px;
+  padding: 8px 6px;
+}
+.preset-card.on {
+  border-color: var(--accent);
+  background: #2c2850;
+}
+.preset-card small {
+  font-size: 10.5px;
+  text-align: center;
+  line-height: 1.25;
+}
+input[type="range"] {
+  width: 100%;
+}
+.palette,
+.palette-view {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.swatch-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px;
+}
+.swatch-edit input[type="color"] {
+  width: 30px;
+  height: 26px;
+  padding: 1px;
+}
+.swatch-edit input:not([type]) {
+  width: 80px;
+}
+.swatch.big {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+.prompt-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #10121a;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12.5px;
+  margin: 4px 0 10px;
+}
+.actions.wrap {
+  flex-wrap: wrap;
+}
+button.link {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  text-decoration: underline;
+}
+.lines.readonly .line {
+  cursor: default;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.artist-field {
+  position: relative;
+}
+.suggest {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-height: 240px;
+  overflow: auto;
+}
+.suggest button {
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+.suggest button:hover {
+  background: var(--panel-2);
+}
+
+.vault {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px;
+  overflow: auto;
+  height: 100%;
+}
+.vault > .search {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.vault-section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.vault-section header {
+  align-items: center;
+  margin-bottom: 8px;
+}
+.vault-section h2 {
+  font-size: 15px;
+  margin: 0;
+  flex: 1;
+}
+label.button {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  flex: none !important;
+  min-width: 0 !important;
+}
+.dropzone {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  text-align: center;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.dropzone.over {
+  border-color: var(--accent);
+  color: var(--text);
+  background: #221f3a;
+}
+.vault-grid {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 14px;
+}
+.vault-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.vault-list li {
+  border-radius: 6px;
+}
+.vault-list li.on {
+  background: var(--panel-2);
+}
+.vault-list .slot-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.thumb {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.samples {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.samples img {
+  max-height: 160px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  padding: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.builder .slots h3 {
+  margin-top: 16px;
+}

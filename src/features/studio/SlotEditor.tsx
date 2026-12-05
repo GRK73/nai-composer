@@ -1,55 +1,32 @@
-// 가운데: 선택한 슬롯 편집 (명세 5.3). M1 임시 화면 — 캐릭터 빌더(M2)·3D(M5)가 들어오면 바뀐다.
+// 가운데: 선택한 슬롯 편집 (명세 5.3).
+// 캐릭터 슬롯은 템플릿 복사본을 담고 외형·체형은 잠금 (고치려면 캐릭터 빌더에서). 3D(M5)·의상 덮어쓰기(M3)는 이후 단계.
 
-import { SIZE_PRESETS } from "../../core/api/presets";
-import { isPlaceholder, type CharIndex, type GenSettings, type Slot } from "../../core/model";
-import { tagDb } from "../../data/loadTagDb";
+import { useState } from "react";
+import { isPlaceholder, type CharIndex, type Slot, type StylePreset, type TagEntry } from "../../core/model";
+import { newId } from "../../lib/repo";
+import { useCharacter } from "../../store/character";
+import { useLibrary } from "../../store/library";
+import { useNav } from "../../store/nav";
 import { useStudio } from "../../store/studio";
+import { SelectedChips } from "../common/SelectedChips";
+import { TagPicker } from "../common/TagPicker";
+import { StyleForm } from "../style/StyleForm";
 import { SLOT_CATEGORIES, slotColor, slotTitle } from "./slotMeta";
-import { TagPicker } from "./TagPicker";
 
-const COLORS = ["", "black", "white", "grey", "brown", "red", "pink", "orange", "yellow", "green", "blue", "aqua", "purple", "navy blue", "beige"];
-
-function SelectedList({ slotId, char }: { slotId: string; char?: CharIndex }) {
-  useStudio((s) => s.recipe);
+/** 장면·구도·표정 슬롯의 칩 편집 */
+function SlotChips({ slotId, char }: { slotId: string; char?: CharIndex }) {
+  useStudio((s) => s.recipe); // 선택이 바뀌면 다시 그림
   const list = useStudio((s) => s.selectedTagsOf)(slotId, char);
   const update = useStudio((s) => s.updateSelected);
   const remove = useStudio((s) => s.removeSelected);
-  if (!list.length) return <p className="muted">아래에서 선택지를 누르면 여기에 쌓입니다.</p>;
-  return (
-    <div className="selected">
-      {list.map((sel) => {
-        const e = tagDb.lookup(sel.entryId);
-        if (!e) return null;
-        return (
-          <div key={sel.entryId} className="sel">
-            <span className="sel-name">{e.nameKo}</span>
-            {e.colorable && (
-              <select value={sel.color ?? ""} onChange={(ev) => update(slotId, e.id, { color: ev.target.value || undefined }, char)} title="색">
-                {COLORS.map((c) => (
-                  <option key={c} value={c}>
-                    {c || "색 없음"}
-                  </option>
-                ))}
-              </select>
-            )}
-            <input
-              type="number"
-              step={0.05}
-              min={-3}
-              max={3}
-              placeholder="1"
-              value={sel.weight ?? ""}
-              title="가중치 (비우면 1)"
-              onChange={(ev) => update(slotId, e.id, { weight: ev.target.value === "" ? undefined : Number(ev.target.value) }, char)}
-            />
-            <button className="x" onClick={() => remove(slotId, e.id, char)} title="빼기">
-              ×
-            </button>
-          </div>
-        );
-      })}
-    </div>
-  );
+  return <SelectedChips list={list} onChange={(id, p) => update(slotId, id, p, char)} onRemove={(id) => remove(slotId, id, char)} />;
+}
+
+function SlotPicker({ slot }: { slot: Slot }) {
+  useStudio((s) => s.recipe);
+  const toggle = useStudio((s) => s.toggleTag);
+  const isSelected = useStudio((s) => s.isSelected);
+  return <TagPicker categories={SLOT_CATEGORIES[slot.type]!} isSelected={(e: TagEntry) => isSelected(e)} onToggle={toggle} />;
 }
 
 function CharTabs() {
@@ -71,124 +48,122 @@ function CharTabs() {
 function StyleEditor({ slot }: { slot: Extract<Slot, { type: "style" }> }) {
   const updateStyle = useStudio((s) => s.updateStyle);
   const updateSettings = useStudio((s) => s.updateSettings);
+  const setFromPreset = useStudio((s) => s.setStyleFromPreset);
+  const refresh = useStudio((s) => s.refreshFromSource);
+  const styles = useLibrary((s) => s.styles);
+  const saveStyle = useLibrary((s) => s.saveStyle);
+  const [msg, setMsg] = useState<string | null>(null);
   if (isPlaceholder(slot.source)) return <p>빈 자리입니다.</p>;
-  const p = slot.source.data;
-  const st = p.settings;
-  const size = `${st.width}x${st.height}`;
+  const src = slot.source;
+  const stored = styles.find((s) => s.id === src.sourceId);
+  const changed = stored && stored.updatedAt !== src.sourceUpdatedAt;
+  const saveAsNew = async () => {
+    const p: StylePreset = { ...structuredClone(src.data), id: newId("style"), name: src.data.name === "기본 그림체" ? "새 그림체" : `${src.data.name} 복사본` };
+    const row = await saveStyle(p);
+    setFromPreset(row);
+    setMsg(`"${row.name}" 프리셋으로 저장했습니다`);
+  };
+  const overwrite = async () => {
+    if (!stored) return;
+    const row = await saveStyle({ ...structuredClone(src.data), id: stored.id });
+    setFromPreset(row);
+    setMsg(`"${row.name}" 프리셋을 덮어썼습니다`);
+  };
   return (
-    <div className="form">
-      <label>
-        그림체 문자열 <span className="muted">(작가·스타일 태그. 쓴 그대로 Base에 들어감)</span>
-        <textarea rows={3} value={p.rawStyle ?? ""} onChange={(e) => updateStyle({ rawStyle: e.target.value })} placeholder="1.1::artist:ningen_mame::, 0.7::artist:karameru::" />
-      </label>
-      <label>
-        그림체 UC
-        <textarea rows={2} value={p.uc} onChange={(e) => updateStyle({ uc: e.target.value })} />
-      </label>
+    <>
       <div className="row">
         <label>
-          크기
+          그림체 프리셋
           <select
-            value={size}
+            value={stored ? stored.id : ""}
             onChange={(e) => {
-              const [w, h] = e.target.value.split("x").map(Number);
-              updateSettings({ width: w, height: h });
+              const row = styles.find((s) => s.id === e.target.value);
+              if (row) setFromPreset(row);
             }}
           >
-            <optgroup label="보통 (Opus 무료 조건 안)">
-              {SIZE_PRESETS.normal.map(([w, h]) => (
-                <option key={`${w}x${h}`} value={`${w}x${h}`}>
-                  {w}×{h}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="크게 (Anlas 발생)">
-              {SIZE_PRESETS.large.map(([w, h]) => (
-                <option key={`${w}x${h}`} value={`${w}x${h}`}>
-                  {w}×{h}
-                </option>
-              ))}
-            </optgroup>
+            <option value="">{stored ? "" : `(저장 안 됨) ${src.data.name}`}</option>
+            {styles.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
           </select>
         </label>
-        <label>
-          Steps
-          <input type="number" min={1} max={50} value={st.steps} onChange={(e) => updateSettings({ steps: Number(e.target.value) })} />
-        </label>
-        <label>
-          Guidance
-          <input type="number" min={0} max={10} step={0.1} value={st.scale} onChange={(e) => updateSettings({ scale: Number(e.target.value) })} />
-        </label>
-        <label>
-          Rescale
-          <input type="number" min={0} max={1} step={0.02} value={st.cfgRescale} onChange={(e) => updateSettings({ cfgRescale: Number(e.target.value) })} />
-        </label>
+        <button onClick={() => void saveAsNew()}>새 프리셋으로 저장</button>
+        {stored && <button onClick={() => void overwrite()}>프리셋 덮어쓰기</button>}
       </div>
-      <div className="row">
-        <label className="check">
-          <input type="checkbox" checked={st.qualityTags} onChange={(e) => updateSettings({ qualityTags: e.target.checked })} /> Quality Tags
-        </label>
-        <label>
-          UC 프리셋
-          <select value={st.ucPreset} onChange={(e) => updateSettings({ ucPreset: e.target.value as GenSettings["ucPreset"] })}>
-            <option value="none">없음</option>
-            <option value="light">Light</option>
-            <option value="heavy">Heavy</option>
-            <option value="human">Human Focus</option>
-          </select>
-        </label>
-        <label>
-          형식
-          <select value={st.imageFormat} onChange={(e) => updateSettings({ imageFormat: e.target.value as "png" | "webp" })}>
-            <option value="png">PNG</option>
-            <option value="webp">WebP (필드 미확인)</option>
-          </select>
-        </label>
-      </div>
-    </div>
+      {changed && (
+        <p className="notice">
+          원본 프리셋이 바뀌었어요. <button onClick={() => refresh(slot.id, stored!)}>반영</button>{" "}
+          <span className="muted small">(그대로 두면 이 장면의 복사본을 계속 씁니다)</span>
+        </p>
+      )}
+      {msg && <p className="small">{msg}</p>}
+      <p className="muted small">여기서 고친 내용은 이 장면의 복사본에만 들어갑니다. 프리셋에 남기려면 저장하세요.</p>
+      <StyleForm preset={src.data} onChange={updateStyle} onSettings={updateSettings} />
+    </>
   );
 }
 
 function CharacterEditor({ slot }: { slot: Extract<Slot, { type: "character" }> }) {
-  const update = useStudio((s) => s.updateCharacter);
-  if (isPlaceholder(slot.source)) return <p>빈 자리입니다.</p>;
-  const c = slot.source.data;
+  const characters = useLibrary((s) => s.characters);
+  const setFromTemplate = useStudio((s) => s.setCharacterFromTemplate);
+  const refresh = useStudio((s) => s.refreshFromSource);
+  const result = useStudio((s) => s.result);
+  const openInBuilder = useCharacter((s) => s.open);
+  const go = useNav((s) => s.go);
+  if (isPlaceholder(slot.source)) return <p>빈 자리입니다 ({slot.source.placeholder}). 템플릿을 고르세요.</p>;
+  const src = slot.source;
+  const stored = characters.find((c) => c.id === src.sourceId);
+  const changed = stored && stored.updatedAt !== src.sourceUpdatedAt;
+  const block = result.blocks.find((b) => b.key === `char${slot.index}`);
   return (
-    <>
-      <div className="form">
-        <div className="row">
-          <label>
-            이름
-            <input value={c.name} onChange={(e) => update(slot.index, { name: e.target.value })} />
-          </label>
-          <label>
-            3D 모델
-            <select value={c.model} onChange={(e) => update(slot.index, { model: e.target.value as "female" | "male" })}>
-              <option value="female">여성 (girl)</option>
-              <option value="male">남성 (boy)</option>
-            </select>
-          </label>
-          <label>
-            키
-            <select value={c.body.height.step} onChange={(e) => update(slot.index, { heightStep: e.target.value as "short" | "normal" | "tall" })}>
-              <option value="short">작음 ({c.model === "female" ? "petite" : "문장"})</option>
-              <option value="normal">보통</option>
-              <option value="tall">큼 ({c.model === "female" ? "tall female" : "tall"})</option>
-            </select>
-          </label>
-        </div>
+    <div className="form">
+      <div className="row">
         <label>
-          캐릭터 UC <span className="muted">(쉼표로 구분)</span>
-          <input
-            value={c.characterUC.join(", ")}
-            onChange={(e) => update(slot.index, { characterUC: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })}
-          />
+          캐릭터 템플릿
+          <select
+            value={stored ? stored.id : ""}
+            onChange={(e) => {
+              const row = characters.find((c) => c.id === e.target.value);
+              if (row) setFromTemplate(slot.index, row);
+            }}
+          >
+            <option value="">{stored ? "" : `(템플릿 아님) ${src.data.name}`}</option>
+            {characters.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} · {c.data.model === "male" ? "남" : "여"}
+              </option>
+            ))}
+          </select>
         </label>
-        <p className="muted small">임시 편집입니다. 단계별 캐릭터 빌더·템플릿 저장은 M2에서 들어옵니다.</p>
+        <button
+          onClick={() => {
+            openInBuilder(stored ? stored.data : src.data);
+            go("character");
+          }}
+        >
+          캐릭터 빌더에서 열기
+        </button>
       </div>
-      <SelectedList slotId={slot.id} />
-      <TagPicker categories={SLOT_CATEGORIES.character!} />
-    </>
+      {characters.length === 0 && <p className="muted small">저장된 캐릭터 템플릿이 없습니다. 상단 "캐릭터"에서 만들고 저장하세요.</p>}
+      {changed && (
+        <p className="notice">
+          원본 템플릿이 바뀌었어요. <button onClick={() => refresh(slot.id, stored!)}>반영</button>{" "}
+          <span className="muted small">(이 장면의 의상·표정 덮어쓰기는 유지됩니다)</span>
+        </p>
+      )}
+      <p className="muted small">레시피에는 템플릿의 복사본이 들어갑니다. 외형·체형은 여기서 잠겨 있고, 고치려면 빌더에서 고친 뒤 "반영"을 누르세요.</p>
+      {block && (
+        <div className="lines readonly">
+          {block.lines.map((l, i) => (
+            <span key={i} className={`line ${l.kind}`}>
+              {l.text}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -235,27 +210,27 @@ export function SlotEditor() {
         <>
           <label className="form">
             장면 문장 <span className="muted">(관계·배치처럼 태그로 안 되는 것만, 한 줄에 하나)</span>
-            <textarea rows={2} defaultValue={slot.sentences.join("\n")} onBlur={(e) => setScene(e.target.value)} />
+            <textarea key={slot.id} rows={2} defaultValue={slot.sentences.join("\n")} onBlur={(e) => setScene(e.target.value)} />
           </label>
-          <SelectedList slotId={slot.id} />
-          <TagPicker categories={SLOT_CATEGORIES.scene!} />
+          <SlotChips slotId={slot.id} />
+          <SlotPicker slot={slot} />
         </>
       )}
       {slot.type === "composition" && (
         <>
           <p className="muted small">3D 마네킹·카메라 판정은 M5에서 들어옵니다. 지금은 구도·자세 태그를 직접 고릅니다 (자세는 캐릭터 1에 붙음).</p>
-          <SelectedList slotId={slot.id} />
-          <TagPicker categories={SLOT_CATEGORIES.composition!} />
+          <SlotChips slotId={slot.id} />
+          <SlotPicker slot={slot} />
         </>
       )}
       {slot.type === "expression" && (
         <>
           <CharTabs />
-          <SelectedList slotId={slot.id} />
-          <TagPicker categories={SLOT_CATEGORIES.expression!} />
+          <SlotChips slotId={slot.id} />
+          <SlotPicker slot={slot} />
         </>
       )}
-      {slot.type === "outfit" && <p className="muted">장면별 의상 덮어쓰기는 M3에서 들어옵니다. 지금은 캐릭터 슬롯의 기본 의상을 씁니다.</p>}
+      {slot.type === "outfit" && <p className="muted">장면별 의상 덮어쓰기는 M3에서 들어옵니다. 지금은 캐릭터 템플릿의 기본 의상을 씁니다.</p>}
       {slot.type === "text" && <TextEditor slot={slot} />}
     </div>
   );

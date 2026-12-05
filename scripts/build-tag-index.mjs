@@ -48,7 +48,7 @@ const REPLACEMENTS = JSON.parse(readFileSync(join(ROOT, "src/data/tag-replacemen
 const RENAMED_TARGETS = new Set(Object.values(REPLACEMENTS.renamed));
 
 const INDEX_MIN_COUNT = 100; // 색인에 넣는 최소 사용량
-const ARTIST_MIN_COUNT = 300;
+const ARTIST_MIN_COUNT = 50; // V5에서 시험된 작가 중에도 게시물이 적은 이름이 있다 (karameru 64건)
 const WEAK_COUNT = 1000; // 명세 4.2: 1,000건 미만은 기본 숨김
 
 // NovelAI 전용 태그 (Danbooru 목록에 없지만 정상). novelai-prompt-builder-v5 스킬 표 기준
@@ -227,6 +227,7 @@ function buildEntries(csv, post) {
         _conflictTags: opts.conflictTags ?? [],
         ...(opts.impliesTags ? { implies: opts.impliesTags } : {}),
         exclusive: !!opts.exclusive,
+        order: entries.length, // 선택지 파일 순서 = 프롬프트 안 순서 (머리 길이 → 스타일 → 앞머리 → 색 …)
         weak: count > 0 && count < WEAK_COUNT && !NAI_TAGS.has(tag),
       });
     });

@@ -74,6 +74,26 @@ describe("assemble — 1인", () => {
   });
 });
 
+describe("assemble — 체형 슬라이더·HEX 색 문장 (M2)", () => {
+  it("가슴 3.5 → 체형 자리에 1.2::large breasts::, 색 문장은 문장 레이어", () => {
+    const c = character("A", {
+      appearance: [t("long hair"), t("red hair")],
+      colors: { hair: { hex: "#760C0C" }, sentences: ["Her hair is a deep, dark wine red."] },
+      body: { preset: "voluptuous", sliders: { breasts: 3.5 }, tags: [t("curvy")], height: { step: "normal", fine: 0 } },
+    });
+    const res = assemble(recipe([slot.char(1, c)]), lookup);
+    expect(res.request.characters[0].prompt).toBe("girl, long hair, red hair, 1.2::large breasts::, curvy\nHer hair is a deep, dark wine red.");
+  });
+  it("외형은 고른 순서가 아니라 카탈로그 순서 (길이 → 스타일 → 색 → 눈)", () => {
+    const c = character("A", { appearance: [t("blue eyes"), t("red hair"), t("twintails"), t("long hair")] });
+    expect(assemble(recipe([slot.char(1, c)]), lookup).request.characters[0].prompt).toBe("girl, long hair, twintails, red hair, blue eyes");
+  });
+  it("남성 모델은 가슴 슬라이더를 무시", () => {
+    const c = character("B", { model: "male", body: { preset: "", sliders: { breasts: 3 }, tags: [], height: { step: "normal", fine: 0 } } });
+    expect(assemble(recipe([slot.char(1, c)]), lookup).request.characters[0].prompt).toBe("boy");
+  });
+});
+
 describe("assemble — 2인·충돌·중복", () => {
   it("2명 순서 = 슬롯 순서, 인원수 태그", () => {
     const r = recipe([slot.char(1, character("A")), slot.char(2, character("B", { model: "male" }))]);

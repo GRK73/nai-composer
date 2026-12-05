@@ -34,6 +34,8 @@ SOFTWARE.
 
 ## shiza2xx/nai-prompt-studio
 
+`src/core/metadata/index.ts`, `src/lib/imageMetadata.ts` 에 PNG·WebP 메타데이터 읽기를 옮겨 씀.
+
 https://github.com/shiza2xx/nai-prompt-studio
 
 ```

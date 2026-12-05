@@ -22,6 +22,7 @@ import {
 import { tagDb } from "../data/loadTagDb";
 import { backend, newJobId, type JobEvent, type QueueSnapshot, type Account } from "../lib/backend";
 import { addHistory } from "../lib/db";
+import type { Stored } from "../lib/repo";
 
 export const OUTFIT_PART_OF: Record<string, OutfitPart | "wear"> = {
   "원피스·세트": "top",
@@ -154,6 +155,11 @@ interface StudioState {
   setBubbles: (b: TextBubble[]) => void;
   moveSlot: (id: string, dir: -1 | 1) => void;
   resetRecipe: () => void;
+  /** 저장된 템플릿을 복사해서 캐릭터 슬롯에 넣는다 (참조가 아니라 복사본) */
+  setCharacterFromTemplate: (index: CharIndex, stored: Stored<CharacterTemplate>) => void;
+  setStyleFromPreset: (stored: Stored<StylePreset>) => void;
+  /** 원본 템플릿·프리셋이 바뀌었을 때 슬롯의 복사본을 최신으로 바꾼다 */
+  refreshFromSource: (slotId: string, stored: Stored<CharacterTemplate> | Stored<StylePreset>) => void;
 
   refreshToken: () => Promise<void>;
   refreshAccount: () => Promise<void>;
@@ -312,6 +318,29 @@ export const useStudio = create<StudioState>()(
         mutate((s) => {
           s.recipe = defaultRecipe();
           s.selectedSlotId = "slot_c1";
+        }),
+      setCharacterFromTemplate: (index, stored) =>
+        mutate((s) => {
+          const slot = s.recipe.slots.find((x) => x.type === "character" && x.index === index);
+          if (slot?.type !== "character") return;
+          slot.source = { sourceId: stored.id, sourceUpdatedAt: stored.updatedAt, data: structuredClone(stored.data) };
+          slot.enabled = true;
+          s.selectedSlotId = slot.id;
+          s.activeChar = index;
+        }),
+      setStyleFromPreset: (stored) =>
+        mutate((s) => {
+          const slot = s.recipe.slots.find((x) => x.type === "style");
+          if (slot?.type !== "style") return;
+          slot.source = { sourceId: stored.id, sourceUpdatedAt: stored.updatedAt, data: structuredClone(stored.data) };
+          slot.enabled = true;
+        }),
+      refreshFromSource: (slotId, stored) =>
+        mutate((s) => {
+          const slot = s.recipe.slots.find((x) => x.id === slotId);
+          if (!slot || (slot.type !== "character" && slot.type !== "style")) return;
+          // 의상·표정 덮어쓰기는 다른 슬롯에 있으므로 그대로 유지된다
+          (slot as { source: unknown }).source = { sourceId: stored.id, sourceUpdatedAt: stored.updatedAt, data: structuredClone(stored.data) };
         }),
 
       refreshToken: async () => {

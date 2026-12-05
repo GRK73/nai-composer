@@ -11,6 +11,8 @@ import {
   type StylePreset,
   type TagEntry,
 } from "../model";
+import { breastTag } from "../body";
+import { entryIdOf } from "../tagdb";
 import type { Candidate, CharSection, LogEntry, Origin, Warning } from "./types";
 
 export type TagLookup = (entryId: string) => TagEntry | undefined;
@@ -65,6 +67,12 @@ export function heightTags(t: CharacterTemplate): { tag?: string; sentence?: str
   return {};
 }
 
+/** 고른 순서가 아니라 카탈로그 순서로 (외형: 머리 길이 → 스타일 → 앞머리 → 색 → 눈 …). 자유 입력은 뒤로 */
+function byCatalog(list: SelectedTag[], lookup: TagLookup): SelectedTag[] {
+  const ord = (s: SelectedTag) => lookup(s.entryId)?.order ?? Number.MAX_SAFE_INTEGER;
+  return [...list].sort((a, b) => ord(a) - ord(b));
+}
+
 export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
   const out: Collected = { candidates: [], warnings: [], log: [], characters: [], textEnabled: false, japaneseText: false };
   const slots = recipe.slots.filter((s) => s.enabled);
@@ -117,9 +125,12 @@ export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
     const origin: Origin = { slotId, slotType: "character", character: index };
     const to = (section: CharSection) => ({ field: "char" as const, character: index, section });
     push({ text: template.model === "male" ? "boy" : "girl", kind: "tag", origin, target: to("gender") });
-    for (const sel of template.appearance) pushSel(sel, origin, to("appearance"));
+    for (const sel of byCatalog(template.appearance, lookup)) pushSel(sel, origin, to("appearance"));
     for (const s of template.appearanceSentences) if (s.trim()) push({ text: s.trim(), kind: "sentence", origin, target: to("appearance") });
-    for (const sel of template.body.tags) pushSel(sel, origin, to("body"));
+    for (const s of template.colors?.sentences ?? []) if (s.trim()) push({ text: s.trim(), kind: "sentence", origin, target: to("appearance") });
+    const breast = breastTag(template);
+    if (breast) pushSel({ entryId: entryIdOf("body", breast.tag), weight: breast.weight }, origin, to("body"));
+    for (const sel of byCatalog(template.body.tags, lookup)) pushSel(sel, origin, to("body"));
     const h = heightTags(template);
     if (h.tag) push({ text: h.tag, kind: "tag", origin, target: to("body") });
     if (h.sentence) push({ text: h.sentence, kind: "sentence", origin, target: to("body") });
@@ -146,7 +157,7 @@ export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
       if (ov.wearState) wear = ov.wearState;
     }
     for (const part of OUTFIT_ORDER) {
-      for (const sel of parts[part] ?? []) pushSel(sel, ov?.parts?.[part] ? outfitOrigin : origin, to("outfit"));
+      for (const sel of byCatalog(parts[part] ?? [], lookup)) pushSel(sel, ov?.parts?.[part] ? outfitOrigin : origin, to("outfit"));
     }
     for (const sel of wear) pushSel(sel, outfitOrigin, to("outfit"));
 

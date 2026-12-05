@@ -53,6 +53,11 @@ export type TagCheck =
 
 const CHOSUNG_ONLY = /^[ㄱ-ㅎ\s]+$/;
 
+/** 선택지 id 규칙 (scripts/build-tag-index.mjs의 slug와 같아야 함): "outfit.pleated_skirt" */
+export function entryIdOf(category: TagCategory, tag: string): string {
+  return `${category}.${tag.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}`;
+}
+
 export function normalizeQuery(q: string): string {
   return q.trim().toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ");
 }

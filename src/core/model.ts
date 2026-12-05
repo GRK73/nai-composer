@@ -55,6 +55,8 @@ export interface TagEntry {
   exclusive: boolean;
   /** 사용량 1,000건 미만 → 기본 숨김 (명세 4.2) */
   weak: boolean;
+  /** 선택지 카탈로그 순서. 같은 구간 안에서 프롬프트 순서로 쓴다 (머리 길이 → 스타일 → 앞머리 → 색 …) */
+  order?: number;
 }
 
 export interface SelectedTag {
@@ -126,6 +128,12 @@ export interface CharacterTemplate {
   palette: { name: string; hex: string }[];
   appearance: SelectedTag[];
   appearanceSentences: string[];
+  /** HEX 색 입력과 거기서 나온 보충 문장 (색 태그 자체는 appearance에 들어감). 명세 5.1.2 */
+  colors?: {
+    hair?: { hex: string; second?: { hex: string; mode: "gradient" | "streaked" | "inner" } };
+    eyes?: { hex: string };
+    sentences: string[];
+  };
   body: {
     preset: string;
     sliders: Record<string, number>;
