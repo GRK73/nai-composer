@@ -62,21 +62,26 @@ function frames(rig: ReturnType<typeof actorRig>, project: (point: Vec3) => Proj
   return { projected, visible, all, height };
 }
 
-function looks(rig: ReturnType<typeof actorRig>, camera: Vec3) {
+function looks(rig: ReturnType<typeof actorRig>, camera: Vec3, faceInFrame: boolean) {
   const relative = sub(camera, rig.eyes);
   const vision = rig.headFront;
-  const facesCamera = angle(vision, relative) <= 20;
   const torsoAway = angle(rig.torsoFront, sub(camera, rig.shoulders)) >= 112.5;
   const bodyAngle = angle(rig.bodyFront, relative);
   const body = bodyAngle <= 22.5 ? "facing viewer" : bodyAngle >= 157.5 ? "facing away" : undefined;
-  if (facesCamera) return { gaze: torsoAway ? "looking back" : "looking at viewer", body, torsoAway, lookingBack: torsoAway };
-  const lift = Math.atan2(vision[1], Math.hypot(vision[0], vision[2])) / RAD;
-  return { gaze: lift > 20 ? "looking up" : lift < -20 ? "looking down" : "looking to the side", body, torsoAway, lookingBack: false };
+  const direction = angle(vision, relative);
+  if (!faceInFrame || direction > 90) return { body, torsoAway, lookingBack: false };
+  if (direction <= 20) return { gaze: torsoAway ? "looking back" : "looking at viewer", body, torsoAway, lookingBack: torsoAway };
+  const visionHorizontal: Vec3 = [vision[0], 0, vision[2]];
+  const cameraHorizontal: Vec3 = [relative[0], 0, relative[2]];
+  const pitch = Math.atan2(vision[1], length(visionHorizontal)) - Math.atan2(relative[1], length(cameraHorizontal));
+  const yaw = length(visionHorizontal) && length(cameraHorizontal) ? angle(visionHorizontal, cameraHorizontal) * RAD : 0;
+  const gaze = Math.abs(pitch) > yaw ? (pitch > 0 ? "looking up" : "looking down") : "looking to the side";
+  return { gaze, body, torsoAway, lookingBack: false };
 }
 
 export function deriveGeometry(
   recipe: SceneRecipe,
-  characters: { index: CharIndex; template: CharacterTemplate }[],
+  characters: { index: CharIndex; template: CharacterTemplate; description?: string }[],
   aspect: number,
   previous?: GeometryResult["camera"],
 ): GeometryResult | undefined {
@@ -88,10 +93,20 @@ export function deriveGeometry(
   const choices: GeometryChoice[] = [];
   const actors: GeometryResult["actors"] = {};
   const project = projector(scene.camera, aspect);
-  const models = characters.map(({ index, template }) => {
+  const allModels = characters.map(({ index, template, description }) => {
     const actor = scene.actors[index] ?? defaultActor(index, characters.length > 1);
-    return { actor, index, template, rig: actorRig(actor, template.model, heightScale(template)) };
+    const rig = actorRig(actor, template.model, heightScale(template));
+    const frame = frames(rig, project);
+    const center = project(rig.shoulders);
+    const look = looks(rig, scene.camera.position, frame.visible.includes("face"));
+    const onScreen = frame.all.some((point) => point.inFrame);
+    actors[index] = { x: center.x, y: center.y, onScreen, visible: frame.visible, rear: look.torsoAway, lookingBack: look.lookingBack };
+    return { actor, index, template, description, rig, frame, look, center, onScreen };
   });
+  const models = allModels.filter((model) => model.onScreen);
+  if (models.length === 0) return {
+    actors, terms, choices, camera: { directionBand: 0, elevationBand: 1, yaw: 0, elevation: 0 },
+  };
 
   const eyeLevel = models.length > 1 ? midpoint(models[0].rig.eyes, models[1].rig.eyes) : models[0].rig.eyes;
   const averageFront = models.length > 1 ? add(models[0].rig.bodyFront, models[1].rig.bodyFront) : models[0].rig.bodyFront;
@@ -125,16 +140,10 @@ export function deriveGeometry(
   if (Math.abs(scene.camera.roll) >= 10) terms.push(term("roll", "dutch angle"));
 
   let shot = -1;
-  let wide = true;
+  let wide = models.length === allModels.length;
   let headCut = false;
   let feetCut = false;
-  for (const { rig, actor, template, index } of models) {
-    const frame = frames(rig, project);
-    const center = project(rig.shoulders);
-    const look = looks(rig, scene.camera.position);
-    const onScreen = frame.all.some((p) => p.inFrame);
-    actors[index] = { x: center.x, y: center.y, onScreen, visible: frame.visible, rear: look.torsoAway, lookingBack: look.lookingBack };
-    if (!onScreen) { wide = false; continue; }
+  for (const { rig, actor, template, index, frame, look } of models) {
     const has = (region: BodyRegion) => frame.visible.includes(region);
     const subjectShot = has("feet") ? 4 : has("knees") || has("calves") ? 3 : has("waist") || has("hips") || has("thighs") ? 2 :
       has("chest") || has("neck") ? 1 : 0;
@@ -143,7 +152,7 @@ export function deriveGeometry(
     headCut ||= !project(rig.crown).inFrame;
     feetCut ||= !frame.projected.feet.every((p) => p.inFrame);
     if (look.body) terms.push(term(`body-${index}`, look.body, { character: index }));
-    if (has("face") || look.lookingBack) terms.push(term(`gaze-${index}`, look.gaze, { character: index }));
+    if (look.gaze) terms.push(term(`gaze-${index}`, look.gaze, { character: index }));
     const pose = poseTags(actor, template.model, rig, scene.camera.position);
     for (const tag of pose.tags) terms.push(term(`pose-${index}`, tag, { character: index }));
   }
@@ -151,9 +160,21 @@ export function deriveGeometry(
   if (headCut) terms.push(term("head-crop", "head out of frame"));
   if (feetCut) terms.push(term("feet-crop", "feet out of frame"));
   if (models.length === 2) {
-    const heights = models.map(({ rig }) => rig.height).sort((a, b) => a - b);
-    const ratio = heights[1] / heights[0];
-    if (ratio >= 1.12) terms.push(term("height-difference", ratio >= 1.35 ? "size difference" : "height difference"));
+    const [tall, short] = [...models].sort((a, b) => b.rig.height - a.rig.height);
+    const ratio = tall.rig.height / short.rig.height;
+    if (ratio >= 1.12) {
+      terms.push(term("height-difference", "height difference"));
+      const noun = (model: typeof tall) => model.template.model === "male" ? "boy" : "girl";
+      let subject = tall.description ?? `the ${noun(tall)}`;
+      let other = short.description ?? `the ${noun(short)}`;
+      if (subject === other) {
+        subject = `the ${noun(tall)} on the ${tall.center.x <= short.center.x ? "left" : "right"}`;
+        other = `the ${noun(short)} on the ${tall.center.x <= short.center.x ? "right" : "left"}`;
+      }
+      const sentence = `${subject[0].toUpperCase()}${subject.slice(1)} is a head taller than ${other}.`;
+      terms.push(term("height-sentence", sentence, { sentence: true }));
+    }
+    if (ratio >= 1.35) terms.push(term("size-difference", "size difference"));
   }
 
   const overrides = composition.geometry;

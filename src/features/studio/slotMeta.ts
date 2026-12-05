@@ -48,7 +48,7 @@ export function slotTitle(slot: Slot): string {
 export const SLOT_CATEGORIES: Partial<Record<Slot["type"], TagCategory[]>> = {
   character: ["appearance", "outfit"],
   scene: ["scene"],
-  composition: ["camera", "pose"],
+  composition: ["camera", "pose", "action"],
   expression: ["expression"],
 };
 

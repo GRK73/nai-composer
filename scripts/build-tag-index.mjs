@@ -285,7 +285,7 @@ function main() {
   const label = `HDiffusion ${BASELINE_FILE} (V5 기준일)`;
   writeFileSync(
     join(OUT_DIR, "source.json"),
-    JSON.stringify({ source: label, baseline: SOURCE_CONFIG.baseline, latest: LATEST_FILE, builtAt: new Date().toISOString() }, null, 1),
+    JSON.stringify({ source: label, baseline: SOURCE_CONFIG.baseline, latest: LATEST_FILE }, null, 1),
   );
   console.log(`원천: ${label}${LATEST_FILE ? ` · 이후 변화 비교: ${LATEST_FILE}` : ""}`);
   console.log(`기준일 뒤 개명 ${Object.keys(post.renamedAfter).length}개 (별칭 처리), 새 태그(1,000+) ${post.newTags.length}개 (경고)`);

@@ -13160,5 +13160,76 @@
   "exclusive": false,
   "order": 521,
   "weak": false
+ },
+ {
+  "id": "action.hug",
+  "tag": "hug",
+  "nameKo": "포옹",
+  "aliases": [
+   "안기",
+   "embrace",
+   "hugging"
+  ],
+  "chosung": "ㅍㅇ",
+  "category": "action",
+  "subcategory": "접촉",
+  "rating": "all",
+  "postCount": 163936,
+  "regions": [],
+  "facing": "any",
+  "identity": "low",
+  "leakProne": false,
+  "colorable": false,
+  "conflicts": [],
+  "exclusive": false,
+  "order": 522,
+  "weak": false
+ },
+ {
+  "id": "action.kiss",
+  "tag": "kiss",
+  "nameKo": "입맞춤",
+  "aliases": [
+   "키스",
+   "kissing"
+  ],
+  "chosung": "ㅇㅁㅊ",
+  "category": "action",
+  "subcategory": "접촉",
+  "rating": "all",
+  "postCount": 89556,
+  "regions": [],
+  "facing": "any",
+  "identity": "low",
+  "leakProne": false,
+  "colorable": false,
+  "conflicts": [],
+  "exclusive": false,
+  "order": 523,
+  "weak": false
+ },
+ {
+  "id": "action.cuddling",
+  "tag": "cuddling",
+  "nameKo": "꼭 안고 있기",
+  "aliases": [
+   "다정하게 안기",
+   "snuggle",
+   "cuddle"
+  ],
+  "chosung": "ㄲㅇㄱㅇㄱ",
+  "category": "action",
+  "subcategory": "접촉",
+  "rating": "all",
+  "postCount": 5210,
+  "regions": [],
+  "facing": "any",
+  "identity": "low",
+  "leakProne": false,
+  "colorable": false,
+  "conflicts": [],
+  "exclusive": false,
+  "order": 524,
+  "weak": false
  }
 ]

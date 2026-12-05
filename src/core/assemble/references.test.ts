@@ -38,12 +38,13 @@ describe("V5 레퍼런스 요청", () => {
     ] }).referenceCaptions).toEqual([{ kind: "character", preferSameOutfit: true }, { kind: "costume" }]);
   });
 
-  it("참조 종류·강도를 순서대로 보내고 장면의 옷 선호만 끈다", () => {
+  it("장면 의상을 덮어쓰면 옛 의상 이미지를 장면용 이미지로 바꾼다", () => {
     const model = character("A", { references: [ref("sheet", { isSheet: true }), ref("clothes", { kind: "costume", strength: 2.5 })] });
-    const override: Slot = { id: "o", type: "outfit", enabled: true, locked: false, perCharacter: { 1: { start: "empty" } } };
+    const override: Slot = { id: "o", type: "outfit", enabled: true, locked: false, perCharacter: { 1: { start: "empty", references: [{ imagePath: "new-clothes", strength: 2.5 }] } } };
     const input = recipe([slot.char(1, model), slot.style(style({ styleRefs: [{ imagePath: "style", strength: 0.8 }] })), override]);
     const result = assemble(input, db.lookup);
-    expect(result.request.references.map((r) => r.imagePath)).toEqual(["sheet", "clothes", "style"]);
+    expect(result.request.references.map((r) => r.imagePath)).toEqual(["sheet", "new-clothes", "style"]);
+    expect(result.request.references[1].origin).toMatchObject({ slotId: "o", slotType: "outfit", character: 1 });
     expect(model.references[0].preferSameOutfit).toBeUndefined();
     expect(result.request.uc).toContain("multiple views, reference sheet");
     const parameters = buildGenerateBody(result.request, 42).parameters;
@@ -55,6 +56,23 @@ describe("V5 레퍼런스 요청", () => {
     expect(parameters.director_reference_information_extracted).toEqual([1, 1, 1]);
     expect(parameters).not.toHaveProperty("director_reference_images");
     expect(estimateCost(result.request, true).estimated).toBe(15);
+  });
+
+  it("장면 의상이 있으면 템플릿 costume을 빼고, 의상 슬롯을 끄면 원본을 되살린다", () => {
+    const model = character("A", { references: [ref("character"), ref("old-costume", { kind: "costume" })] });
+    const outfit: Extract<Slot, { type: "outfit" }> = { id: "o", type: "outfit", enabled: true, locked: false,
+      perCharacter: { 1: { start: "template", wearState: [t("open clothes")] } } };
+    const c = slot.char(1, model);
+    const input = recipe([c, outfit]);
+    expect(assemble(input, db.lookup).request.references.map((r) => r.imagePath)).toEqual(["character"]);
+    outfit.enabled = false;
+    expect(assemble(input, db.lookup).request.references.map((r) => r.imagePath)).toEqual(["character", "old-costume"]);
+    outfit.enabled = true;
+    outfit.perCharacter[1] = { start: "template", references: [{ imagePath: "scene-costume", strength: 0.7 }] };
+    if (c.type === "character") c.useReferences = false;
+    expect(assemble(input, db.lookup).request.references).toEqual([
+      expect.objectContaining({ imagePath: "scene-costume", kind: "costume" }),
+    ]);
   });
 
   it("서로 다른 인물의 이미지 혼합 가능성, 슬롯 해제, 상한을 반영한다", () => {

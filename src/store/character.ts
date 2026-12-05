@@ -33,7 +33,7 @@ export function blankTemplate(model: CharacterTemplate["model"] = "female"): Cha
     palette: [],
     appearance: [],
     appearanceSentences: [],
-    body: { preset: "", sliders: model === "female" ? { breasts: 2 } : {}, tags: [], height: { step: "normal", fine: 0 } },
+    body: { preset: "", sliders: {}, tags: [], height: { step: "normal", fine: 0 } },
     baseOutfit: { name: "기본", parts: {}, wearState: [] },
     outfitSets: [],
     characterUC: [],
@@ -199,7 +199,6 @@ export const useCharacter = create<CharacterState>()(
         edit((t) => {
           t.model = m;
           if (m === "male") delete t.body.sliders.breasts;
-          else if (t.body.sliders.breasts === undefined) t.body.sliders.breasts = 2;
           refreshColorSentences(t); // 대명사(Her/His)가 바뀜
         }),
       setHair: (hair) =>

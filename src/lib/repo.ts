@@ -156,6 +156,19 @@ export function migrateRecipe(raw: unknown): SceneRecipe {
     const fallback = base.slots.find((slot) => slot.type === s.type && (slot.type !== "character" || slot.index === s.index));
     if (!fallback) throw new Error("저장된 레시피에 지원하지 않는 슬롯이 있습니다.");
     const slot = { ...fallback, ...s } as Slot;
+    if (slot.type === "outfit") {
+      const overrides = { ...slot.perCharacter };
+      for (const index of [1, 2] as const) {
+        const outfit = overrides[index];
+        if (outfit?.references) {
+          overrides[index] = {
+            ...outfit,
+            references: savedReferences(outfit.references).map(({ imagePath, strength }) => ({ imagePath, strength })),
+          };
+        }
+      }
+      return { ...slot, perCharacter: overrides };
+    }
     if (slot.type === "style" || slot.type === "character") {
       const source = obj(slot.source);
       if (typeof source.placeholder === "string") return { ...slot, source: { placeholder: source.placeholder } };

@@ -177,11 +177,14 @@ export interface Placeholder {
   placeholder: string;
 }
 
+export type OutfitReference = Pick<CharacterReference, "imagePath" | "strength">;
+
 export interface OutfitOverride {
   start: "template" | "set" | "empty";
   setName?: string;
   parts?: Partial<Record<OutfitPart, SelectedTag[]>>;
   wearState?: SelectedTag[];
+  references?: OutfitReference[];
 }
 
 export interface TextBubble {
@@ -217,7 +220,7 @@ export interface SheetLayout {
 }
 
 export interface VariationPlan {
-  axes: { slotId: string; character?: CharIndex; options: SelectedTag[][] }[];
+  axes: { slotId: string; character?: CharIndex; options: SelectedTag[][]; group?: "stage" }[];
   seeds: number[];
 }
 

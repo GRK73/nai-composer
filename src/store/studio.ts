@@ -12,6 +12,7 @@ import {
   type CharIndex,
   type CharacterTemplate,
   type OutfitOverride,
+  type OutfitReference,
   type SceneRecipe,
   type SceneTemplate,
   type SheetLayout,
@@ -113,6 +114,7 @@ interface StudioState {
   setSeed: (seed?: number) => void;
   setVariation: (plan: VariationPlan) => void;
   setOutfit: (index: CharIndex, value?: OutfitOverride) => void;
+  setOutfitReferences: (index: CharIndex, references: OutfitReference[]) => void;
   keepSnapshot: (slotId: string, updatedAt: string) => void;
   setScene3D: (scene?: Scene3D) => void;
   setGeometryOverride: (override: GeometryOverride) => void;
@@ -348,6 +350,14 @@ export const useStudio = create<StudioState>()(
           if (slot?.type !== "outfit") return;
           if (value) slot.perCharacter[index] = value;
           else delete slot.perCharacter[index];
+        }),
+      setOutfitReferences: (index, references) =>
+        mutate((s) => {
+          const slot = s.recipe.slots.find((row) => row.type === "outfit");
+          if (slot?.type !== "outfit") return;
+          const current = slot.perCharacter[index];
+          if (references.length) slot.perCharacter[index] = { ...current, start: current?.start ?? "template", references };
+          else if (current) delete current.references;
         }),
       keepSnapshot: (slotId, updatedAt) =>
         set((s) => {

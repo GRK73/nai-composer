@@ -152,10 +152,19 @@ function BodyStep() {
       </section>
       <section className="form">
         {d.model === "female" && (
-          <label>
-            가슴 · {BREAST_LABELS[b ? BREAST_STEPS.indexOf(b.tag) : 2]} → <code>{b ? (b.weight ? `${b.weight}::${b.tag}::` : b.tag) : "없음"}</code>
-            <input type="range" min={0} max={5} step={0.1} value={d.body.sliders.breasts ?? 2} onChange={(e) => update((t) => void (t.body.sliders.breasts = Number(e.target.value)))} />
-          </label>
+          <>
+            <label className="check">
+              <input type="checkbox" checked={!!b} onChange={(e) => {
+                const enabled = e.target.checked;
+                update((t) => { if (enabled) t.body.sliders.breasts = 2; else delete t.body.sliders.breasts; });
+              }} />
+              가슴 단계 지정
+            </label>
+            {b && <label>
+              가슴 · {BREAST_LABELS[BREAST_STEPS.indexOf(b.tag)]} → <code>{b.weight ? `${b.weight}::${b.tag}::` : b.tag}</code>
+              <input type="range" min={0} max={5} step={0.1} value={d.body.sliders.breasts} onChange={(e) => update((t) => void (t.body.sliders.breasts = Number(e.target.value)))} />
+            </label>}
+          </>
         )}
         <div className="row">
           <label>

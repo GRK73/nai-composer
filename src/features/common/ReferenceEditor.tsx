@@ -30,12 +30,13 @@ export function ReferenceEditor({
 }: {
   value: CharacterReference[];
   onChange: (next: CharacterReference[]) => void;
-  mode: "character" | "style";
+  mode: "character" | "style" | "outfit";
 }) {
-  const [kind, setKind] = useState<ReferenceKind>(mode === "style" ? "style" : "character");
+  const [kind, setKind] = useState<ReferenceKind>(mode === "outfit" ? "costume" : mode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const active = useRef(true);
+  const importing = useRef(false);
   const current = useRef(value);
   current.current = value;
   useEffect(() => {
@@ -44,7 +45,8 @@ export function ReferenceEditor({
   }, []);
 
   async function add(files: File[]) {
-    if (!files.length || busy) return;
+    if (!files.length || importing.current) return;
+    importing.current = true;
     setBusy(true);
     setError("");
     const refs: CharacterReference[] = [];
@@ -64,6 +66,7 @@ export function ReferenceEditor({
         setError(problems.join(" · "));
       }
     } finally {
+      importing.current = false;
       if (active.current) setBusy(false);
     }
   }
@@ -80,7 +83,7 @@ export function ReferenceEditor({
             {Object.entries(REFERENCE_KINDS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>}
-        <label className="button">레퍼런스 이미지 추가
+        <label className="button">{mode === "outfit" ? "장면 의상 이미지 선택" : "레퍼런스 이미지 추가"}
           <input hidden type="file" accept="image/png,image/webp,image/jpeg" multiple disabled={busy || value.length >= MAX_REFERENCES}
             onChange={(e) => {
               const files = Array.from(e.target.files ?? []);
@@ -89,6 +92,10 @@ export function ReferenceEditor({
             }} />
         </label>
       </div>
+      {mode === "outfit" && <div className="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
+        e.preventDefault();
+        void add(Array.from(e.dataTransfer.files));
+      }}>이 캐릭터의 장면 의상 이미지를 여기에 끌어다 놓으세요.</div>}
       {busy && <p role="status" className="small">이미지 맞추는 중…</p>}
       {error && <p role="alert" className="error small">{error}</p>}
       <div className="reference-grid">

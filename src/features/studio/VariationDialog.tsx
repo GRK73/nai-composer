@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { MAX_REFERENCES } from "../../core/api/references";
+import { assemble } from "../../core/assemble";
 import { estimateCost, hasOpusAllowance } from "../../core/api/cost";
 import type { SelectedTag, VariationPlan } from "../../core/model";
 import { pendingPlaceholders } from "../../core/scenes";
-import { availableVariationTargets, parseSeeds, VARIATION_CATEGORIES, variationSummary } from "../../core/variation";
+import { availableVariationTargets, expandVariations, parseSeeds, VARIATION_CATEGORIES, variationSummary } from "../../core/variation";
 import { tagDb } from "../../data/loadTagDb";
 import { inApp } from "../../lib/backend";
 import { useStudio } from "../../store/studio";
@@ -14,7 +15,6 @@ import { slotTitle } from "./slotMeta";
 
 export function VariationDialog({ close }: { close: () => void }) {
   const recipe = useStudio((s) => s.recipe);
-  const request = useStudio((s) => s.result.request);
   const limit = useStudio((s) => s.variationLimit);
   const hasToken = useStudio((s) => s.hasToken);
   const queue = useStudio((s) => s.queue);
@@ -26,12 +26,19 @@ export function VariationDialog({ close }: { close: () => void }) {
   const [seedsText, setSeedsText] = useState(recipe.variation?.seeds.join(", ") ?? "");
   const [target, setTarget] = useState("");
   const [failure, setFailure] = useState("");
-  const targets = availableVariationTargets(recipe);
+  const targets = availableVariationTargets(recipe, axes);
   const key = (slotId: string, char?: number) => `${slotId}:${char ?? ""}`;
   const choices = targets.filter((t) => !axes.some((axis) => key(axis.slotId, axis.character) === key(t.slot.id, t.character)));
   const selected = choices.find((t) => key(t.slot.id, t.character) === target) ?? choices[0];
   const changeAxis = (index: number, options: SelectedTag[][]) => {
     setAxes(axes.map((axis, i) => i === index ? { ...axis, options } : axis));
+  };
+
+  const resizeOptions = (index: number, removeAt?: number) => {
+    const group = axes[index].group;
+    setAxes(axes.map((axis, i) => i === index || (group && axis.group === group)
+      ? { ...axis, options: removeAt === undefined ? [...axis.options, []] : axis.options.filter((_, n) => n !== removeAt) }
+      : axis));
   };
 
   let seeds: number[] = [];
@@ -43,12 +50,24 @@ export function VariationDialog({ close }: { close: () => void }) {
   }
   const plan = { axes, seeds };
   const summary = variationSummary(recipe, plan, limit);
-  const duplicate = summary.axes.some((axis) => {
-    const signatures = axis.options.map((option) => option.map((tag) => JSON.stringify(tag)).sort().join("|"));
-    return new Set(signatures).size !== signatures.length;
-  });
-  const cost = estimateCost(request, hasOpusAllowance(account));
-  const invalid = !!seedError || duplicate || summary.exceedsLimit || summary.count < 2;
+  const invalid = !!seedError || summary.duplicate || summary.groupMismatch || summary.exceedsLimit || summary.count < 2;
+  const allowance = hasOpusAllowance(account);
+  const cost = { estimated: 0, paid: 0, overflow: false };
+  let previewError = "";
+  if (!invalid) {
+    try {
+      const previewRecipe = { ...recipe, seed: recipe.seed ?? 1 };
+      for (const variant of expandVariations(previewRecipe, plan, limit, tagDb.lookup)) {
+        const output = assemble(variant.recipe, tagDb.lookup).request;
+        const item = estimateCost(output, allowance);
+        cost.estimated += item.estimated;
+        cost.paid += item.paid;
+        cost.overflow ||= output.references.length > MAX_REFERENCES;
+      }
+    } catch (e) {
+      previewError = String(e);
+    }
+  }
   return (
     <Dialog title="변형 생성" close={() => { if (!submitting) close(); }}>
       <div className="form">
@@ -74,18 +93,18 @@ export function VariationDialog({ close }: { close: () => void }) {
               <legend>{slot ? slotTitle(slot) : "알 수 없는 슬롯"}{axis.character ? ` · 캐릭터 ${axis.character}` : ""}</legend>
               <div className="row">
                 <button onClick={() => setAxes(axes.filter((_, i) => i !== index))}>축 제거</button>
-                {enabled && <button onClick={() => changeAxis(index, [...axis.options, []])}>옵션 추가</button>}
+                {enabled && <button onClick={() => resizeOptions(index)}>{axis.group ? "단계 추가" : "옵션 추가"}</button>}
                 {!enabled && <span className="muted small">꺼져 있거나 잠긴 슬롯은 고정됩니다.</span>}
               </div>
               {enabled && axis.options.map((option, n) => {
                 const update = (tags: SelectedTag[]) => changeAxis(index, axis.options.map((o, i) => i === n ? tags : o));
                 return <details key={n} className="variation-option" open={n === axis.options.length - 1}>
-                  <summary>옵션 {n + 1} · {option.map((tag) => tagDb.lookup(tag.entryId)?.nameKo ?? tag.entryId).join(", ") || "태그 없음"}</summary>
-                  <button onClick={() => changeAxis(index, axis.options.filter((_, i) => i !== n))}>옵션 제거</button>
+                  <summary>{axis.group ? (["전", "중", "후"][n] ?? `단계 ${n + 1}`) : `옵션 ${n + 1}`} · {option.map((tag) => tagDb.lookup(tag.entryId)?.nameKo ?? tag.entryId).join(", ") || "태그 없음"}</summary>
+                  <button onClick={() => resizeOptions(index, n)}>{axis.group ? "단계 제거" : "옵션 제거"}</button>
                   <SelectedChips list={option}
                     onChange={(id, patch) => update(option.map((tag) => tag.entryId === id ? { ...tag, ...patch } : tag))}
                     onRemove={(id) => update(option.filter((tag) => tag.entryId !== id))} />
-                  <TagPicker categories={VARIATION_CATEGORIES[enabled.slot.type]}
+                  <TagPicker categories={axis.group === "stage" && enabled.slot.type === "composition" ? ["action"] : VARIATION_CATEGORIES[enabled.slot.type]}
                     isSelected={(entry) => option.some((tag) => tag.entryId === entry.id)}
                     onToggle={(entry) => {
                       if (option.some((tag) => tag.entryId === entry.id)) return update(option.filter((tag) => tag.entryId !== entry.id));
@@ -103,19 +122,21 @@ export function VariationDialog({ close }: { close: () => void }) {
         <label>시드 목록
           <input value={seedsText} onChange={(e) => setSeedsText(e.target.value)} placeholder="예: 1234, 5678" />
         </label>
-        <span className="muted small">{recipe.seed ? `비워두면 고정 시드 ${recipe.seed}를 사용합니다.` : "비워두면 각 조합에 무작위 시드를 사용합니다."}</span>
+        <span className="muted small">{recipe.seed ? `비워두면 고정 시드 ${recipe.seed}를 사용합니다.` : "비워두면 모든 조합이 같은 무작위 시드를 사용합니다."}</span>
         <p role="status">{summary.count.toLocaleString()}장 · 상한 {limit}장
-          {!summary.exceedsLimit && ` · 예상 ${(summary.count * cost.estimated).toLocaleString()} Anlas`}
-          {!summary.exceedsLimit && cost.estimated !== cost.paid && ` · Opus 할당량 소진 시 ${(summary.count * cost.paid).toLocaleString()} Anlas`}
+          {!invalid && !previewError && ` · 예상 ${cost.estimated.toLocaleString()} Anlas`}
+          {!invalid && !previewError && cost.estimated !== cost.paid && ` · Opus 할당량 소진 시 ${cost.paid.toLocaleString()} Anlas`}
         </p>
         {seedError && <p className="error">{seedError}</p>}
-        {duplicate && <p className="error">같은 축의 옵션은 서로 달라야 합니다.</p>}
+        {summary.duplicate && <p className="error">같은 축 또는 단계의 조합은 서로 달라야 합니다.</p>}
+        {summary.groupMismatch && <p className="error">연결된 장면 단계의 옵션 개수가 다릅니다.</p>}
         {summary.exceedsLimit && <p className="error">변형 생성 상한을 넘었습니다.</p>}
-        {request.references.length > MAX_REFERENCES && <p className="error">레퍼런스는 요청당 최대 {MAX_REFERENCES}장입니다.</p>}
+        {cost.overflow && <p className="error">일부 조합이 요청당 레퍼런스 상한 {MAX_REFERENCES}장을 넘습니다.</p>}
+        {previewError && <p className="error">{previewError}</p>}
         {failure && <p className="error">{failure}</p>}
         <div className="actions">
           <button disabled={!!seedError || submitting} onClick={() => { savePlan(plan); close(); }}>계획 저장</button>
-          <button className="primary" disabled={invalid || request.references.length > MAX_REFERENCES || !inApp || !hasToken || !!queue?.paused || submitting || pendingPlaceholders(recipe)}
+          <button className="primary" disabled={invalid || !!previewError || cost.overflow || !inApp || !hasToken || !!queue?.paused || submitting || pendingPlaceholders(recipe)}
             onClick={() => {
               setFailure("");
               void generate(plan).then(() => { savePlan(plan); close(); }).catch((e) => setFailure(String(e)));

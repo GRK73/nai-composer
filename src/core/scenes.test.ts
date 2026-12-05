@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { assemble } from "./assemble";
 import { estimateCost } from "./api/cost";
 import { buildGenerateBody } from "./api/request";
@@ -24,6 +24,19 @@ describe("변형 생성", () => {
     expect(assemble(r, db.lookup).request.characters[0].prompt).toBe("girl, smile");
   });
 
+  it("시드가 비어 있으면 무작위 시드 한 개만 뽑아 모든 조합에 공유한다", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
+    try {
+      const jobs = expandVariations(r, { ...plan, seeds: [] }, 20, db.lookup);
+      expect(jobs).toHaveLength(3);
+      expect(new Set(jobs.map((job) => job.seed)).size).toBe(1);
+      expect(random).toHaveBeenCalledTimes(1);
+    } finally {
+      random.mockRestore();
+    }
+    expect(expandVariations({ ...r, seed: 123 }, { ...plan, seeds: [] }, 20, db.lookup).map((job) => job.seed)).toEqual([123, 123, 123]);
+  });
+
   it("잠긴 축과 꺼진 캐릭터의 축을 빼고 상한을 검사한다", () => {
     const locked = { ...r, slots: r.slots.map((s) => s.type === "expression" ? { ...s, locked: true } : s) };
     const disabled = { ...r, slots: r.slots.map((s) => s.type === "character" ? { ...s, enabled: false } : s) };
@@ -42,6 +55,27 @@ describe("변형 생성", () => {
     expect(parseSeeds("123, 456\n4294967295")).toEqual([123, 456, 4294967295]);
     expect(() => parseSeeds("3, 3")).toThrow();
     expect(() => parseSeeds("4294967296")).toThrow();
+  });
+});
+
+describe("의상 변형의 일부분 덮어쓰기", () => {
+  it("지정한 부위만 바꾸고 착장 세트·다른 부위·착용 상태·레퍼런스를 유지한다", () => {
+    const c = character("A", { outfitSets: [{ name: "사복", parts: { top: [t("shirt")], collar: [t("scarf")] }, wearState: [t("open clothes")] }] });
+    const r = recipe([slot.char(1, c), {
+      id: "outfit", type: "outfit", enabled: true, locked: false, perCharacter: {
+        1: { start: "set", setName: "사복", parts: { shoes: [t("shoes")] }, references: [{ imagePath: "scene-asset", strength: 1 }] },
+      },
+    }]);
+    const jobs = expandVariations(r, { axes: [{ slotId: "outfit", character: 1, options: [[], [t("neck ribbon")]] }], seeds: [21] }, 20, db.lookup);
+    const unchanged = assemble(jobs[0].recipe, db.lookup).request.characters[0].prompt;
+    const updated = assemble(jobs[1].recipe, db.lookup).request;
+    expect(unchanged).toContain("scarf");
+    expect(updated.characters[0].prompt).toContain("shirt");
+    expect(updated.characters[0].prompt).toContain("shoes");
+    expect(updated.characters[0].prompt).toContain("open clothes");
+    expect(updated.characters[0].prompt).toContain("neck ribbon");
+    expect(updated.characters[0].prompt).not.toContain("scarf");
+    expect(updated.references).toEqual([expect.objectContaining({ kind: "costume", imagePath: "scene-asset" })]);
   });
 });
 
@@ -65,6 +99,31 @@ describe("장면 템플릿", () => {
     const c = filled.slots.find((s) => s.type === "character");
     expect(c?.locked).toBe(true);
     expect(c?.type === "character" && isPlaceholder(c.source)).toBe(false);
+  });
+
+  it("성인 장면 단계는 고정된 캐릭터·시드로 행위와 표정, 착용 상태를 전·중·후 세 장에 맞춰 바꾼다", () => {
+    const template = builtInTemplates.find((item) => item.name === "성인 장면 단계")!;
+    const filled = fillSceneTemplate(template, {
+      character: {
+        slot_c1: snapshot({ data: character("A", { appearance: [t("red hair")] }), updatedAt: "" }),
+        slot_c2: snapshot({ data: character("B"), updatedAt: "" }),
+      },
+      style: { slot_style: snapshot({ data: style(), updatedAt: "" }) },
+    }, "adult_stages_recipe");
+    filled.seed = 2244;
+    const composition = filled.slots.find((entry) => entry.type === "composition")!;
+    composition.tags = [t("full body")];
+    const jobs = expandVariations(filled, filled.variation!, 20, db.lookup);
+    expect(jobs).toHaveLength(3);
+    expect(jobs.map((job) => job.seed)).toEqual([2244, 2244, 2244]);
+    const results = jobs.map((job) => assemble(job.recipe, db.lookup));
+    expect(results.map((result) => result.request.base)).toEqual(["2girls, full body, hug", "2girls, full body, kiss", "2girls, full body, cuddling"]);
+    expect(results.map((result) => result.request.characters[0].prompt)).toEqual([
+      "girl, red hair, light blush",
+      "girl, red hair, partially unbuttoned, closed eyes",
+      "girl, red hair, open clothes, smile",
+    ]);
+    expect(results.every((result) => result.warnings.every((warning) => warning.kind !== "unknown-tag"))).toBe(true);
   });
 
   it("기본 템플릿은 실제 태그를 쓰고 투명 배경 요청 힌트를 보낸다", () => {

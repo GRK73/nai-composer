@@ -93,7 +93,49 @@ describe("카메라·자세 판정", () => {
   });
 });
 
+describe("카메라 상대 시선", () => {
+  it("뒤에서 보면 뒷모습 태그만 남기고 시선 태그를 붙이지 않는다", () => {
+    const r = with3D();
+    r.scene3d!.camera = orbitCamera(defaultScene().camera, 180, 0, 3.9);
+    const result = assemble(r, db.lookup);
+    expect(result.request.base).toContain("from behind");
+    expect(result.request.characters[0].prompt).not.toMatch(/looking /);
+  });
+
+  it.each([[30, "looking down"], [-30, "looking up"]] as const)(
+    "정면에서 상하 %s°의 카메라를 쓰면 %s가 된다", (pitch, gaze) => {
+      const r = with3D();
+      r.scene3d!.camera = orbitCamera(defaultScene().camera, 0, pitch, 3.9);
+      const result = assemble(r, db.lookup);
+      expect(result.request.characters[0].prompt).toContain(gaze);
+      expect(result.request.characters[0].prompt).not.toContain("looking to the side");
+    },
+  );
+});
+
 describe("프레임과 생성 요청", () => {
+  it("0.2m 거리에서 인물이 화면에 없으면 카메라 태그를 붙이지 않는다", () => {
+    const r = with3D();
+    r.scene3d!.camera = orbitCamera({ ...defaultScene().camera, target: [0, 0.15, 0], fov: 15, roll: 20 }, 0, -55, 0.2);
+    const result = assemble(r, db.lookup);
+    expect(result.geometry?.actors[1]?.onScreen).toBe(false);
+    expect(result.geometry?.choices).toEqual([]);
+    expect(result.request.base).toBe("1girl");
+    expect(result.warnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ message: "캐릭터 1번이 출력 프레임 밖에 있습니다." }),
+    ]));
+  });
+
+  it("1.35 이상이면 두 키 차이 태그와 인물 지칭 문장을 붙인다", () => {
+    const tall = character("A", { model: "male", appearance: [t("red hair")] });
+    const short = character("B");
+    tall.body.height = { step: "tall", fine: 0.04 };
+    short.body.height = { step: "short", fine: -0.04 };
+    const r = with3D([slot.char(1, tall), slot.char(2, short), slot.comp([])]);
+    const result = assemble(r, db.lookup);
+    expect(result.request.base).toContain("height difference, size difference");
+    expect(result.request.base).toContain("The red-haired boy is a head taller than the girl.");
+  });
   it("프레임 밖 신발을 가리되 핀한 신발은 유지한다", () => {
     const outfit = { name: "의상", wearState: [], parts: { shoes: [t("shoes")] } };
     const r = with3D([slot.char(1, character("A", { baseOutfit: outfit })), slot.comp([])]);

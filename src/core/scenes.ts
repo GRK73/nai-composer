@@ -143,7 +143,21 @@ function builtIn(
   );
 }
 
+function configureAdultStages(recipe: SceneRecipe) {
+  const second = recipe.slots.find((slot) => slot.type === "character" && slot.index === 2);
+  if (second) second.enabled = true;
+  recipe.variation = {
+    seeds: [],
+    axes: [
+      { slotId: "slot_comp", group: "stage", options: ["hug", "kiss", "cuddling"].map((tag) => [{ entryId: entryIdOf("action", tag) }]) },
+      { slotId: "slot_expr", character: 1, group: "stage", options: ["light blush", "closed eyes", "smile"].map((tag) => [{ entryId: entryIdOf("expression", tag) }]) },
+      { slotId: "slot_outfit", character: 1, group: "stage", options: [[], [{ entryId: entryIdOf("outfit", "partially unbuttoned") }], [{ entryId: entryIdOf("outfit", "open clothes") }]] },
+    ],
+  };
+}
+
 export const builtInTemplates = [
+  builtIn("adult_stages", "성인 장면 단계", "두 캐릭터의 외형·시드를 고정하고 전·중·후의 행위·표정·착용 상태를 바꾸는 3장", 5, configureAdultStages),
   builtIn("reference_sheet", "레퍼런스 시트", "한 캐릭터의 정면·측면·후면", 3, configureTurnaround),
   builtIn("expression_sheet", "표정 시트", "한 캐릭터의 표정 여섯 가지", 4, configureExpressionSheet),
   builtIn("portrait", "SNS 프로필", "1024×1024 얼굴 클로즈업", 0, (recipe) => {

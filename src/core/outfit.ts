@@ -25,6 +25,10 @@ export function resolveOutfit(character: CharacterTemplate, override?: OutfitOve
   };
 }
 
+export function hasClothingOverride(override?: OutfitOverride): boolean {
+  return !!override && (override.start !== "template" || !!Object.keys(override.parts ?? {}).length || override.wearState !== undefined);
+}
+
 export function getOutfitTagList(outfit: Pick<OutfitSet, "parts" | "wearState">, entry: TagEntry): SelectedTag[] {
   const part = OUTFIT_PART_OF[entry.subcategory] ?? "other";
   return part === "wear" ? outfit.wearState : (outfit.parts[part] ??= []);

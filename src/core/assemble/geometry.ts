@@ -3,7 +3,7 @@ import { viewAspect } from "../geometry/scene";
 import type { GeometryResult } from "../geometry/types";
 import { DEFAULT_SETTINGS, type BodyRegion, type SceneRecipe } from "../model";
 import { entryIdOf } from "../tagdb";
-import type { Collected, TagLookup } from "./collect";
+import { describeCharacter, type Collected, type TagLookup } from "./collect";
 import type { Candidate, Origin } from "./types";
 
 const FRAME_REGIONS: Record<string, readonly BodyRegion[]> = {
@@ -17,7 +17,8 @@ export function addGeometry(
   recipe: SceneRecipe, collected: Collected, lookup: TagLookup, previous?: GeometryResult["camera"],
 ): GeometryResult | undefined {
   const settings = { ...DEFAULT_SETTINGS, ...collected.style?.settings, ...recipe.settingsOverride };
-  const geometry = deriveGeometry(recipe, collected.characters, viewAspect(settings), previous);
+  const characters = collected.characters.map((char) => ({ ...char, description: describeCharacter(char.template, lookup) }));
+  const geometry = deriveGeometry(recipe, characters, viewAspect(settings), previous);
   if (!geometry) return undefined;
   const slot = recipe.slots.find((row) => row.type === "composition" && row.enabled);
   if (slot?.type !== "composition") return undefined;
@@ -39,7 +40,7 @@ export function addGeometry(
   for (const char of collected.characters) {
     if (!geometry.actors[char.index]?.onScreen) collected.warnings.push({
       kind: "info",
-      message: `캐릭터 ${char.index}가 출력 프레임 밖에 있습니다.`,
+      message: `캐릭터 ${char.index}번이 출력 프레임 밖에 있습니다.`,
       origins: [origin],
     });
   }
