@@ -3,6 +3,7 @@ import {
   type ScenePlaceholder, type SceneRecipe, type SceneTemplate, type Slot, type Snapshot, type StylePreset,
 } from "./model";
 import { entryIdOf } from "./tagdb";
+import { configureExpressionSheet, configureTurnaround } from "./sheets";
 
 function blankCharacter(index: CharIndex): CharacterTemplate {
   return {
@@ -64,7 +65,10 @@ export function makeSceneTemplate(recipe: SceneRecipe, id = `template_${crypto.r
   return {
     schemaVersion: RECIPE_SCHEMA_VERSION, id, name: recipe.name, builtIn: false, hidden: false, order: 0,
     recipe: structuredClone(recipe),
-    placeholders: recipe.slots.filter(isSourceSlot).flatMap((slot) => slot.enabled ? [{ key: slot.id, kind: slot.type }] : []),
+    placeholders: recipe.slots.filter(isSourceSlot).flatMap((slot) =>
+      slot.enabled && (slot.type === "style" || !recipe.sheetLayout || slot.index === recipe.sheetLayout.character)
+        ? [{ key: slot.id, kind: slot.type }] : [],
+    ),
     createdAt: now,
     updatedAt: now,
   };
@@ -114,6 +118,17 @@ export function fillSceneTemplate(template: SceneTemplate, fills: SceneFills, id
   return recipe;
 }
 
+export function createReferenceSheet(character: CharacterTemplate, style?: StylePreset): SceneRecipe {
+  const recipe = defaultRecipe();
+  recipe.name = `${character.name} 레퍼런스 시트`;
+  configureTurnaround(recipe);
+  const model = recipe.slots.find((slot) => slot.type === "character" && slot.index === 1);
+  const styleSlot = recipe.slots.find((slot) => slot.type === "style");
+  if (model?.type === "character") model.source = snapshot({ data: character, updatedAt: "" });
+  if (style && styleSlot?.type === "style") styleSlot.source = snapshot({ data: style, updatedAt: "" });
+  return recipe;
+}
+
 function builtIn(
   key: string, name: string, description: string, order: number, configure: (recipe: SceneRecipe) => void,
 ): SceneTemplate {
@@ -129,6 +144,8 @@ function builtIn(
 }
 
 export const builtInTemplates = [
+  builtIn("reference_sheet", "레퍼런스 시트", "한 캐릭터의 정면·측면·후면", 3, configureTurnaround),
+  builtIn("expression_sheet", "표정 시트", "한 캐릭터의 표정 여섯 가지", 4, configureExpressionSheet),
   builtIn("portrait", "SNS 프로필", "1024×1024 얼굴 클로즈업", 0, (recipe) => {
     recipe.settingsOverride = { width: 1024, height: 1024 };
     const composition = recipe.slots.find((slot) => slot.type === "composition");

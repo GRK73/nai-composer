@@ -7,6 +7,8 @@
 //  - 픽셀 디코딩(알파 채널 읽기)은 브라우저가 필요해서 src/lib/imageMetadata.ts로 분리
 // Copyright (c) 2026 shiza2xx — MIT License (전문: THIRD_PARTY_NOTICES.md)
 
+import { parseBaseCaption } from "../api/references";
+
 export interface PngTextChunk {
   type: "tEXt" | "zTXt" | "iTXt";
   keyword: string;
@@ -250,6 +252,7 @@ export interface NaiMeta {
   height?: number;
   /** 생성 모델 이름 (PNG "Source" 청크, 예: "NovelAI Diffusion V4.5 ...") */
   sourceModel?: string;
+  referenceCaptions?: ReturnType<typeof parseBaseCaption>[];
   /** Quality Tags를 켰는가 (tag_hint_qt / qualityToggle) */
   qualityToggle?: boolean;
   /** 원본 JSON (디버그·보관용) */
@@ -288,6 +291,7 @@ export function toNaiMeta(raw: Record<string, unknown>, textChunks: Record<strin
     ...(pos.chars[i]?.center ? { center: pos.chars[i].center } : {}),
   }));
   const qt = s.tag_hint_qt ?? s.qualityToggle ?? raw.qualityToggle;
+  const captionsRaw = s.director_reference_descriptions ?? rec(s.extra_passthrough_testing).director_reference_descriptions;
   return {
     prompt: pos.base || str(s.prompt ?? raw.prompt) || textChunks.Description || "",
     uc: neg.base || str(s.uc ?? raw.uc ?? s.negative_prompt),
@@ -301,6 +305,9 @@ export function toNaiMeta(raw: Record<string, unknown>, textChunks: Record<strin
     width: num(s.width),
     height: num(s.height),
     sourceModel: textChunks.Source || str(raw.Source ?? raw.source ?? raw.model ?? s.model) || undefined,
+    referenceCaptions: Array.isArray(captionsRaw) ? captionsRaw.map((value) => parseBaseCaption(
+      typeof value === "string" ? value : captions(value).base,
+    )) : undefined,
     qualityToggle: qt === undefined ? undefined : qt === true || qt === 1 || qt === "1" || qt === "true",
     raw,
   };

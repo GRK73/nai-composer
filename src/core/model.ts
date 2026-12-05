@@ -101,6 +101,7 @@ export interface CharacterReference {
   kind: ReferenceKind;
   strength: number;
   preferSameOutfit?: boolean;
+  isSheet?: boolean;
 }
 
 export type OutfitPart =
@@ -198,7 +199,7 @@ export interface SlotBase {
 export type Slot = SlotBase &
   (
     | { type: "style"; source: Snapshot<StylePreset> | Placeholder }
-    | { type: "character"; index: CharIndex; source: Snapshot<CharacterTemplate> | Placeholder }
+    | { type: "character"; index: CharIndex; source: Snapshot<CharacterTemplate> | Placeholder; useReferences?: boolean }
     | { type: "scene"; tags: SelectedTag[]; sentences: string[] }
     | { type: "composition"; pins: string[]; removed: string[]; picks: Record<string, string>; tags: SelectedTag[] }
     | { type: "outfit"; perCharacter: Partial<Record<CharIndex, OutfitOverride>> }
@@ -229,6 +230,8 @@ export interface SceneRecipe {
   /** M5에서 채움 */
   scene3d?: unknown;
   sheetLayout?: SheetLayout;
+  suppressReferences?: boolean;
+  crossUc?: { excluded: Partial<Record<CharIndex, string[]>>; limit?: number };
   settingsOverride?: Partial<GenSettings>;
   variation?: VariationPlan;
   /** 기록에서 다시 열거나 시드를 고정할 때 사용한다. */

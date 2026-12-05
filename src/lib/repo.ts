@@ -2,7 +2,8 @@
 // 앱 안에서는 SQLite, 브라우저 미리보기에서는 localStorage를 쓴다 (화면 확인용).
 // 저장 JSON에는 schemaVersion을 넣고, 읽을 때 migrate* 함수가 빠진 필드를 채운다.
 
-import { DEFAULT_SETTINGS, RECIPE_SCHEMA_VERSION, type CharacterTemplate, type SceneRecipe, type SceneTemplate, type Slot, type StylePreset } from "../core/model";
+import { parseBaseCaption } from "../core/api/references";
+import { DEFAULT_SETTINGS, RECIPE_SCHEMA_VERSION, type CharacterReference, type CharacterTemplate, type SceneRecipe, type SceneTemplate, type Slot, type StylePreset } from "../core/model";
 import { builtInTemplates, defaultRecipe, pendingPlaceholders } from "../core/scenes";
 import { inApp } from "./backend";
 import { database as db } from "./db";
@@ -85,6 +86,23 @@ async function remove(table: Table, id: string): Promise<void> {
 
 const obj = (v: unknown): Record<string, any> => (v && typeof v === "object" ? (v as Record<string, any>) : {});
 
+function savedReferences(raw: unknown): CharacterReference[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const r = obj(item);
+    if (typeof r.imagePath !== "string" || !r.imagePath.trim()) return [];
+    const { kind, preferSameOutfit } = parseBaseCaption(r.kind);
+    const strength = typeof r.strength === "number" && Number.isFinite(r.strength) ? Math.min(5, Math.max(0, r.strength)) : 1;
+    return [{
+      imagePath: r.imagePath,
+      kind,
+      strength,
+      preferSameOutfit: typeof r.preferSameOutfit === "boolean" ? r.preferSameOutfit : preferSameOutfit,
+      ...(r.isSheet === true ? { isSheet: true } : {}),
+    }];
+  });
+}
+
 export function migrateCharacter(raw: unknown): CharacterTemplate {
   const r = obj(raw);
   const body = obj(r.body);
@@ -106,7 +124,7 @@ export function migrateCharacter(raw: unknown): CharacterTemplate {
     baseOutfit: { name: String(outfit.name ?? "기본"), parts: obj(outfit.parts), wearState: Array.isArray(outfit.wearState) ? outfit.wearState : [] },
     outfitSets: Array.isArray(r.outfitSets) ? r.outfitSets : [],
     characterUC: Array.isArray(r.characterUC) ? r.characterUC : [],
-    references: Array.isArray(r.references) ? r.references : [],
+    references: savedReferences(r.references),
     notes: obj(r.notes),
     refSyncHash: String(r.refSyncHash ?? ""),
   };
@@ -120,7 +138,7 @@ export function migrateStyle(raw: unknown): StylePreset {
     tags: Array.isArray(r.tags) ? r.tags : [],
     rawStyle: String(r.rawStyle ?? ""),
     uc: String(r.uc ?? ""),
-    styleRefs: Array.isArray(r.styleRefs) ? r.styleRefs : [],
+    styleRefs: savedReferences(r.styleRefs).map(({ imagePath, strength }) => ({ imagePath, strength })),
     settings: { ...DEFAULT_SETTINGS, ...obj(r.settings) },
     sampleImages: Array.isArray(r.sampleImages) ? r.sampleImages : [],
     ...(r.sourceModel ? { sourceModel: String(r.sourceModel) } : {}),

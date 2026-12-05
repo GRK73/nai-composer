@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { backend, inApp } from "../../lib/backend";
 import { useStudio } from "../../store/studio";
+import { MAX_CROSS_UC_LIMIT } from "../../core/assemble/crossUC";
 import { MAX_VARIATION_LIMIT } from "../../core/variation";
 import source from "../../data/generated/source.json";
 
@@ -15,6 +16,9 @@ export function Settings() {
   const limit = useStudio((s) => s.variationLimit);
   const saveLimit = useStudio((s) => s.setVariationLimit);
   const [limitMessage, setLimitMessage] = useState("");
+  const crossLimit = useStudio((s) => s.crossUcLimit);
+  const saveCross = useStudio((s) => s.setCrossUcLimit);
+  const [crossMessage, setCrossMessage] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
   const save = async () => {
@@ -87,6 +91,20 @@ export function Settings() {
           <button type="submit">상한 저장</button>
         </form>
         {limitMessage && <p className="small" role="status">{limitMessage}</p>}
+      </section>
+      <section>
+        <h2>캐릭터 자동 UC</h2>
+        <form className="row" onSubmit={(e) => {
+          e.preventDefault();
+          const input = new FormData(e.currentTarget).get("crossLimit");
+          void saveCross(Number(input)).then(() => setCrossMessage("자동 UC 상한을 저장했습니다.")).catch((error) => setCrossMessage(String(error)));
+        }}>
+          <label>캐릭터당 최대 태그 수
+            <input key={crossLimit} name="crossLimit" type="number" min={0} max={MAX_CROSS_UC_LIMIT} defaultValue={crossLimit} required />
+          </label>
+          <button type="submit">자동 UC 설정 저장</button>
+        </form>
+        {crossMessage && <p className="small" role="status">{crossMessage}</p>}
       </section>
       <section>
         <h2>태그 데이터</h2>

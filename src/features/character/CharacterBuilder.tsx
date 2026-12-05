@@ -10,6 +10,7 @@ import { inApp } from "../../lib/backend";
 import { paletteColorOptions, STEPS, useCharacter, type BuilderStep } from "../../store/character";
 import { useLibrary } from "../../store/library";
 import { useStudio } from "../../store/studio";
+import { CharacterReferences } from "./CharacterReferences";
 import { SelectedChips } from "../common/SelectedChips";
 import { TagPicker } from "../common/TagPicker";
 
@@ -296,7 +297,7 @@ function Preview() {
         <pre className="prompt-pre">{prompt?.prompt || "—"}</pre>
         <h3>캐릭터 UC</h3>
         <pre className="prompt-pre">{prompt?.uc || "—"}</pre>
-        <p className="muted small">레퍼런스: {d.references.length ? `${d.references.length}장` : "없음 (M4)"}</p>
+        <p className="muted small">레퍼런스: {d.references.length ? `${d.references.length}장` : "없음"}</p>
       </section>
       <div className="actions wrap">
         <button className="primary" onClick={() => void save()}>
@@ -402,11 +403,7 @@ export function CharacterBuilder() {
         {step === 1 && <AppearanceStep />}
         {step === 2 && <BodyStep />}
         {step === 3 && <OutfitStep />}
-        {step === 4 && (
-          <p className="muted">
-            레퍼런스 시트 생성·V5 Precise Reference 설정·어긋남 감지는 M4에서 들어옵니다. 지금 템플릿은 레퍼런스 없이 저장됩니다.
-          </p>
-        )}
+        {step === 4 && <CharacterReferences key={d.id} />}
         {step === 5 && (
           <div className="form">
             <label>
@@ -417,7 +414,7 @@ export function CharacterBuilder() {
                 onChange={(e) => update((t) => void (t.characterUC = e.target.value.split(",").map((x) => x.trim()).filter(Boolean)))}
               />
             </label>
-            <p className="muted small">다른 캐릭터와 섞이지 않게 하는 UC(crossUC)는 M4에서 장면마다 자동으로 붙습니다. 여기에는 이 캐릭터 고유의 것만 넣으세요.</p>
+            <p className="muted small">섞임 완화용 자동 UC는 스튜디오에서 장면별로 계산합니다. 이곳에 입력한 캐릭터 UC는 템플릿에 저장됩니다.</p>
           </div>
         )}
         {step === 6 && (

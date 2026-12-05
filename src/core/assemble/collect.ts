@@ -108,6 +108,7 @@ export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
   // 캐릭터 (슬롯 순서 = 3D 위치가 없을 때의 C1·C2 순서)
   for (const slot of slots) {
     if (slot.type !== "character") continue;
+    if (recipe.sheetLayout && slot.index !== recipe.sheetLayout.character) continue;
     if (isPlaceholder(slot.source)) {
       out.warnings.push({ kind: "placeholder", message: `빈 자리가 채워지지 않았습니다: ${slot.source.placeholder}`, origins: [{ slotId: slot.id, slotType: "character", character: slot.index }] });
       continue;
@@ -165,7 +166,7 @@ export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
 
   // 구도 (M5 전까지는 직접 고른 구도 태그)
   for (const slot of slots) {
-    if (slot.type !== "composition") continue;
+    if (slot.type !== "composition" || recipe.sheetLayout) continue;
     const origin: Origin = { slotId: slot.id, slotType: "composition" };
     for (const sel of slot.tags) {
       const entry = lookup(sel.entryId);
@@ -183,7 +184,7 @@ export function collect(recipe: SceneRecipe, lookup: TagLookup): Collected {
 
   // 텍스트·말풍선 (명세 5.6)
   for (const slot of slots) {
-    if (slot.type !== "text" || slot.bubbles.length === 0) continue;
+    if (slot.type !== "text" || recipe.sheetLayout || slot.bubbles.length === 0) continue;
     out.textEnabled = true;
     const origin: Origin = { slotId: slot.id, slotType: "text" };
     const langs = new Set(slot.bubbles.map((b) => b.language));

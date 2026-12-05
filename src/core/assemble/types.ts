@@ -24,6 +24,7 @@ export interface Candidate {
   entry?: TagEntry;
   weight?: number;
   pinned?: boolean;
+  crossUcFor?: CharIndex;
   origin: Origin;
   target: Target;
   /** 제외된 이유 (삭제 아님. 결과 패널에 흐리게 표시) */
@@ -31,7 +32,7 @@ export interface Candidate {
 }
 
 export interface Warning {
-  kind: "conflict" | "exclusive" | "placeholder" | "unknown-tag" | "budget" | "info";
+  kind: "conflict" | "exclusive" | "placeholder" | "unknown-tag" | "budget" | "reference" | "info";
   message: string;
   origins: Origin[];
 }
@@ -54,6 +55,8 @@ export interface AssembledReference {
   kind: CharacterReference["kind"];
   strength: number;
   preferSameOutfit?: boolean;
+  isSheet?: boolean;
+  origin?: Origin;
 }
 
 /** 조립 결과 → API 요청 빌더의 입력 */
@@ -71,12 +74,15 @@ export interface AssembledRequest {
 /** 결과 패널의 한 줄 */
 export interface OutputLine {
   text: string;
+  crossUcFor?: CharIndex;
+  crossUcKey?: string;
   kind: Candidate["kind"];
   origin: Origin;
   excluded?: string;
 }
 
 export interface OutputBlock {
+  copyText?: string;
   key: string;
   title: string;
   lines: OutputLine[];

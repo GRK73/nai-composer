@@ -20,6 +20,7 @@ import type {
   Warning,
 } from "./types";
 import { weighted } from "./weight";
+import { preciseReferences } from "./preciseReferences";
 
 const BASE_ORDER: BaseSection[] = ["count", "camera", "scene", "action", "style", "quality"];
 const CHAR_ORDER: CharSection[] = ["gender", "appearance", "body", "outfit", "pose", "role", "expression"];
@@ -27,6 +28,7 @@ const CHAR_ORDER: CharSection[] = ["gender", "appearance", "body", "outfit", "po
 export interface EmitOptions {
   /** 그림체 태그를 Base 맨 앞에 둘지 (명세 5.8: 설정으로 앞/뒤 선택). 기본 뒤 */
   styleFirst?: boolean;
+  crossUcLimit?: number;
 }
 
 export function countTags(genders: ("girl" | "boy")[]): string[] {
@@ -64,6 +66,8 @@ function dedupe(cands: Candidate[], log: LogEntry[]): Candidate[] {
 function toLines(cands: Candidate[]): OutputLine[] {
   return cands.map((c) => ({
     text: c.kind === "tag" ? weighted(c.text, c.weight) : c.text,
+    crossUcFor: c.crossUcFor,
+    crossUcKey: c.crossUcFor ? c.text.trim().toLowerCase() : undefined,
     kind: c.kind,
     origin: c.origin,
     excluded: c.excluded,
@@ -82,8 +86,23 @@ function included(candidates: Candidate[]): string {
 }
 
 function sheetPrompt(prompt: string, box: NonNullable<SceneRecipe["sheetLayout"]>["boxes"][number]): string {
-  const tags = box.addTags.filter(Boolean).join(", ");
-  return [prompt, tags].filter(Boolean).join(", ") + (box.sentence ? `\n${box.sentence}` : "");
+  const divider = prompt.indexOf("\n");
+  const tagLayer = divider < 0 ? prompt : prompt.slice(0, divider);
+  const supplement = divider < 0 ? "" : prompt.slice(divider + 1);
+  const tags = [tagLayer, ...box.addTags].filter(Boolean).join(", ");
+  const sentences = [supplement, box.sentence].filter(Boolean).join(" ");
+  return [tags, sentences].filter(Boolean).join("\n");
+}
+
+function sheetLines(candidates: Candidate[], box: NonNullable<SceneRecipe["sheetLayout"]>["boxes"][number]): Candidate[] {
+  const behind = box.addTags.includes("from behind") && !box.addTags.includes("looking back");
+  return candidates.map((candidate) => {
+    const entry = candidate.entry;
+    if (behind && !candidate.excluded && !candidate.pinned && entry?.facing === "front" && entry.identity !== "high") {
+      return { ...candidate, excluded: "뒷모습에서 가려짐" };
+    }
+    return candidate;
+  });
 }
 
 function budgetPriority(candidate: Candidate): number {
@@ -103,12 +122,9 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
 
   // 인원수: 고유 인물 기준 (시트형은 같은 캐릭터 반복이라 1명)
   const sheet = recipe.sheetLayout;
-  let chars = collected.characters;
-  if (sheet) {
-    const one = chars.find((c) => c.index === sheet.character);
-    if (chars.length > 1) warnings.push({ kind: "info", message: "시트형 템플릿은 캐릭터 1명만 씁니다", origins: [] });
-    chars = one ? [one] : [];
-  }
+  const chars = collected.characters;
+  const references = preciseReferences(recipe, collected, chars, warnings, log);
+  if (sheet && !chars.length) warnings.push({ kind: "placeholder", message: "시트에 반복할 캐릭터 슬롯을 켜 주세요.", origins: [] });
   cands.unshift(
     ...countTags(chars.map((c) => (c.template.model === "male" ? "boy" : "girl"))).map(
       (text): Candidate => ({ text, kind: "tag", origin: { slotId: "auto", slotType: "auto" }, target: { field: "base", section: "count" } }),
@@ -144,7 +160,7 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
 
   const countTokens = () => estimateTokens(included(baseCands)) + charLists.reduce((total, { list }) => {
     const prompt = included(list);
-    return total + (sheet ? sheet.boxes.reduce((sum, box) => sum + estimateTokens(sheetPrompt(prompt, box)), 0) : estimateTokens(prompt));
+    return total + (sheet ? sheet.boxes.reduce((sum, box) => sum + estimateTokens(sheetPrompt(included(sheetLines(list, box)), box)), 0) : estimateTokens(prompt));
   }, 0);
   let estimated = countTokens();
   if (estimated > V5_FULL_TOKEN_LIMIT) {
@@ -174,6 +190,9 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
 
   // UC
   let ucCands = cands.filter((c) => c.target.field === "uc");
+  if (!sheet && references.some((ref) => ref.isSheet)) {
+    for (const text of ["multiple views", "reference sheet"]) ucCands.push({ text, kind: "tag", origin: { slotId: "auto", slotType: "auto" }, target: { field: "uc" } });
+  }
   if (settings.ucPreset !== "none") {
     ucCands.unshift({ text: V5_UC_PRESETS[settings.ucPreset], kind: "raw", origin: { slotId: "auto", slotType: "auto" }, target: { field: "uc" } });
   }
@@ -191,10 +210,15 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
   // 캐릭터 박스와 위치
   let useCoords = false;
   if (sheet && chars[0]) {
-    const c = chars[0];
+    const c = charLists[0];
     useCoords = true;
-    for (const box of sheet.boxes) {
-      const prompt = sheetPrompt(charPrompt.get(c.index) ?? "", box);
+    for (const [index, box] of sheet.boxes.entries()) {
+      const lines = sheetLines(c.list, box);
+      const prompt = sheetPrompt(included(lines), box);
+      const origin: Origin = { slotId: "auto", slotType: "auto", character: c.index };
+      const extras: OutputLine[] = box.addTags.map((text) => ({ text, origin, kind: "tag" }));
+      if (box.sentence) extras.push({ text: box.sentence, origin, kind: "sentence" });
+      blocks.push({ key: `sheet${index}`, title: `시트 ${index + 1}칸`, copyText: prompt, lines: [...toLines(lines), ...extras] });
       characters.push({ index: c.index, prompt, uc: charUc.get(c.index) ?? "", center: { x: box.x, y: box.y } });
     }
   } else {
@@ -213,7 +237,7 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
       uc,
       characters,
       useCoords,
-      references: [],
+      references,
       settings,
       qualityHint,
       ucPresetHint: settings.ucPreset,

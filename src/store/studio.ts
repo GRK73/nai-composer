@@ -3,6 +3,8 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { assemble } from "../core/assemble";
+import { DEFAULT_CROSS_UC_LIMIT, MAX_CROSS_UC_LIMIT } from "../core/assemble/crossUC";
+import { referenceSyncHash, SHEET_CANDIDATE_COUNT } from "../core/sheets";
 import type { AssembleResult, AssembledRequest } from "../core/assemble/types";
 import { buildGenerateBody, randomSeed } from "../core/api/request";
 import {
@@ -12,6 +14,7 @@ import {
   type OutfitOverride,
   type SceneRecipe,
   type SceneTemplate,
+  type SheetLayout,
   type SelectedTag,
   type Slot,
   type StylePreset,
@@ -20,7 +23,7 @@ import {
   type VariationPlan,
 } from "../core/model";
 import { getOutfitTagList } from "../core/outfit";
-import { defaultRecipe, pendingPlaceholders, snapshot } from "../core/scenes";
+import { createReferenceSheet, defaultRecipe, pendingPlaceholders, snapshot } from "../core/scenes";
 import { DEFAULT_VARIATION_LIMIT, expandVariations, MAX_VARIATION_LIMIT } from "../core/variation";
 import { tagDb } from "../data/loadTagDb";
 import { backend, newJobId, type JobEvent, type QueueSnapshot, type Account } from "../lib/backend";
@@ -36,6 +39,7 @@ export interface JobView {
   path?: string;
   error?: string;
   seed: number;
+  sheet?: { characterId: string; group: string; hash: string };
 }
 
 interface Pending {
@@ -83,6 +87,7 @@ interface StudioState {
   submitting: boolean;
   variationLimit: number;
   historyRevision: number;
+  crossUcLimit: number;
 
   selectSlot: (id: string) => void;
   setActiveChar: (c: CharIndex) => void;
@@ -107,7 +112,12 @@ interface StudioState {
   setVariation: (plan: VariationPlan) => void;
   setOutfit: (index: CharIndex, value?: OutfitOverride) => void;
   keepSnapshot: (slotId: string, updatedAt: string) => void;
-  loadVariationLimit: () => Promise<void>;
+  setSheetLayout: (layout?: SheetLayout) => void;
+  setSheetReferences: (enabled: boolean) => void;
+  toggleCharacterReferences: (id: string) => void;
+  toggleCrossUc: (index: CharIndex, text: string) => void;
+  loadGenerationSettings: () => Promise<void>;
+  setCrossUcLimit: (limit: number) => Promise<void>;
   setVariationLimit: (limit: number) => Promise<void>;
   /** 저장된 템플릿을 복사해서 캐릭터 슬롯에 넣는다 (참조가 아니라 복사본) */
   setCharacterFromTemplate: (index: CharIndex, stored: Stored<CharacterTemplate>) => void;
@@ -118,13 +128,15 @@ interface StudioState {
   refreshToken: () => Promise<void>;
   refreshAccount: () => Promise<void>;
   generateOne: () => Promise<void>;
+  generateReferenceSheet: (character: CharacterTemplate, style?: StylePreset) => Promise<void>;
+  generateStyleTest: (style: StylePreset) => Promise<void>;
   generateVariations: (plan: VariationPlan) => Promise<void>;
   onJobEvent: (e: JobEvent) => void;
   setQueue: (q: QueueSnapshot) => void;
 }
 
-function reassemble(recipe: SceneRecipe): AssembleResult {
-  return assemble(recipe, tagDb.lookup);
+function reassemble(recipe: SceneRecipe, crossUcLimit = DEFAULT_CROSS_UC_LIMIT): AssembleResult {
+  return assemble(recipe, tagDb.lookup, { crossUcLimit });
 }
 
 export const useStudio = create<StudioState>()(
@@ -132,26 +144,28 @@ export const useStudio = create<StudioState>()(
     const mutate = (fn: (s: StudioState) => void) =>
       set((s) => {
         fn(s as StudioState);
-        (s as StudioState).result = reassemble((s as StudioState).recipe);
+        (s as StudioState).result = reassemble(s.recipe as SceneRecipe, s.crossUcLimit);
       });
-    const submit = async (plans: { recipe: SceneRecipe; seed: number; assembled: AssembledRequest }[]) => {
-      if (get().submitting) return;
+    const submit = async (plans: Pending[], sheet?: JobView["sheet"]) => {
+      if (get().submitting) throw new Error("이미 큐에 작업을 넣고 있습니다.");
       if (plans.some(({ recipe }) => pendingPlaceholders(recipe))) throw new Error("빈 자리를 먼저 채워 주세요.");
+      if (plans.some(({ recipe, assembled }) => recipe.sheetLayout && !assembled.characters.length)) throw new Error("시트에 반복할 캐릭터 슬롯을 켜 주세요.");
       const jobs = plans.map((plan, i) => ({
         id: newJobId(),
         plan: structuredClone(plan),
         label: plans.length > 1 ? `${plan.recipe.name} · ${i + 1}/${plans.length}` : plan.recipe.name,
         body: buildGenerateBody(plan.assembled, plan.seed),
+        referenceAssets: plan.assembled.references.map((ref) => ref.imagePath),
       }));
       const ids = new Set(jobs.map((job) => job.id));
       set((s) => {
         s.submitting = true;
         s.lastError = null;
         for (const { id, plan } of jobs) s.pending[id] = plan;
-        s.jobs.unshift(...jobs.map(({ id, label, plan }) => ({ id, label, seed: plan.seed, status: "queued" as const })));
+        s.jobs.unshift(...jobs.map(({ id, label, plan }) => ({ id, label, seed: plan.seed, status: "queued" as const, sheet })));
       });
       try {
-        await backend.enqueue(jobs.map(({ id, label, body }) => ({ id, label, body })));
+        await backend.enqueue(jobs.map(({ id, label, body, referenceAssets }) => ({ id, label, body, referenceAssets })));
       } catch (error) {
         set((s) => {
           s.jobs = s.jobs.filter((job) => !ids.has(job.id));
@@ -180,6 +194,7 @@ export const useStudio = create<StudioState>()(
       submitting: false,
       variationLimit: DEFAULT_VARIATION_LIMIT,
       historyRevision: 0,
+      crossUcLimit: DEFAULT_CROSS_UC_LIMIT,
 
       selectSlot: (id) =>
         set((s) => {
@@ -334,10 +349,44 @@ export const useStudio = create<StudioState>()(
           const slot = s.recipe.slots.find((x) => x.id === slotId);
           if (slot && (slot.type === "style" || slot.type === "character") && !isPlaceholder(slot.source)) slot.source.sourceUpdatedAt = updatedAt;
         }),
-      loadVariationLimit: async () => {
-        const saved = await readSetting("variationLimit");
-        const value = Number(saved);
-        if (Number.isInteger(value) && value >= 1 && value <= MAX_VARIATION_LIMIT) set({ variationLimit: value });
+      setSheetLayout: (layout) =>
+        mutate((s) => {
+          s.recipe.sheetLayout = layout;
+          if (layout) {
+            delete s.recipe.scene3d;
+            s.activeChar = layout.character;
+          } else {
+            delete s.recipe.suppressReferences;
+          }
+        }),
+      setSheetReferences: (enabled) => mutate((s) => void (s.recipe.suppressReferences = !enabled)),
+      toggleCharacterReferences: (id) =>
+        mutate((s) => {
+          const slot = s.recipe.slots.find((row) => row.type === "character" && row.id === id);
+          if (slot?.type === "character") slot.useReferences = slot.useReferences === false;
+        }),
+      toggleCrossUc: (index, text) =>
+        mutate((s) => {
+          s.recipe.crossUc ??= { excluded: {} };
+          s.recipe.crossUc.excluded ??= {};
+          const list = s.recipe.crossUc.excluded[index] ?? [];
+          s.recipe.crossUc.excluded[index] = list.includes(text) ? list.filter((value) => value !== text) : [...list, text];
+        }),
+      loadGenerationSettings: async () => {
+        const [savedVariation, savedCross] = await Promise.all([readSetting("variationLimit"), readSetting("crossUcLimit")]);
+        mutate((s) => {
+          const variation = Number(savedVariation);
+          const cross = Number(savedCross);
+          if (savedVariation !== null && Number.isInteger(variation) && variation >= 1 && variation <= MAX_VARIATION_LIMIT) s.variationLimit = variation;
+          if (savedCross !== null && Number.isInteger(cross) && cross >= 0 && cross <= MAX_CROSS_UC_LIMIT) s.crossUcLimit = cross;
+        });
+      },
+      setCrossUcLimit: async (limit) => {
+        if (!Number.isInteger(limit) || limit < 0 || limit > MAX_CROSS_UC_LIMIT) {
+          throw new Error(`자동 UC 상한은 0~${MAX_CROSS_UC_LIMIT}개 사이의 정수여야 합니다.`);
+        }
+        await writeSetting("crossUcLimit", String(limit));
+        mutate((s) => void (s.crossUcLimit = limit));
       },
       setVariationLimit: async (limit) => {
         if (!Number.isInteger(limit) || limit < 1 || limit > MAX_VARIATION_LIMIT) {
@@ -404,11 +453,29 @@ export const useStudio = create<StudioState>()(
           set({ lastError: String(e) });
         }
       },
+      generateReferenceSheet: async (character, style) => {
+        const recipe = createReferenceSheet(character, style);
+        const assembled = reassemble(recipe).request;
+        const plans = Array.from({ length: SHEET_CANDIDATE_COUNT }, () => {
+          const seed = randomSeed();
+          return { recipe: { ...recipe, seed }, assembled, seed };
+        });
+        await submit(plans, { characterId: character.id, group: recipe.id, hash: referenceSyncHash(character) });
+      },
+      generateStyleTest: async (style) => {
+        const recipe = structuredClone(get().recipe);
+        const slot = recipe.slots.find((row) => row.type === "style");
+        if (slot?.type !== "style") throw new Error("먼저 스튜디오에 그림체 슬롯을 넣어 주세요.");
+        slot.enabled = true;
+        slot.source = snapshot({ data: style, updatedAt: "" });
+        const seed = recipe.seed ?? randomSeed();
+        await submit([{ recipe: { ...recipe, seed, variation: undefined }, seed, assembled: reassemble(recipe, get().crossUcLimit).request }]);
+      },
       generateVariations: async (plan) => {
         const { recipe, variationLimit } = get();
         try {
           const variants = expandVariations(recipe, plan, variationLimit, tagDb.lookup);
-          await submit(variants.map((variant) => ({ ...variant, assembled: reassemble(variant.recipe).request })));
+          await submit(variants.map((variant) => ({ ...variant, assembled: reassemble(variant.recipe, get().crossUcLimit).request })));
         } catch (e) {
           set({ lastError: String(e) });
           throw e;

@@ -51,7 +51,7 @@ export default function App() {
   const refreshAccount = useStudio((s) => s.refreshAccount);
   const onJob = useStudio((s) => s.onJobEvent);
   const setQueue = useStudio((s) => s.setQueue);
-  const loadVariationLimit = useStudio((s) => s.loadVariationLimit);
+  const loadGenerationSettings = useStudio((s) => s.loadGenerationSettings);
 
   useEffect(() => {
     let active = true;
@@ -73,12 +73,12 @@ export default function App() {
         });
       if (!active) return;
       void loadLibrary();
-      void loadVariationLimit().catch(logError);
+      void loadGenerationSettings().catch(logError);
       await refreshToken();
       if (active && useStudio.getState().hasToken) void refreshAccount();
     })();
     return () => { active = false; offs.forEach((f) => f()); };
-  }, [onJob, setQueue, refreshToken, refreshAccount, loadLibrary, loadVariationLimit]);
+  }, [onJob, setQueue, refreshToken, refreshAccount, loadLibrary, loadGenerationSettings]);
 
   return (
     <div className="app">

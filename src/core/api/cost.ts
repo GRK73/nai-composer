@@ -1,5 +1,6 @@
 import type { AssembledRequest } from "../assemble/types";
 import { isOpusFree } from "./request";
+import { REFERENCE_ANLAS } from "./references";
 
 export function hasOpusAllowance(account: {
   active: boolean;
@@ -17,7 +18,7 @@ export function estimateCost(request: AssembledRequest, opusAllowance: boolean) 
   const { width, height, steps } = request.settings;
   const canvas = width * height;
   const base = Math.ceil(canvas * (2.951823174884865e-6 + 5.753298233447344e-7 * steps));
-  const reference = request.references.length * 5;
+  const reference = request.references.length * REFERENCE_ANLAS;
   const paid = Math.max(2, Math.ceil(base * 1.5)) + reference;
   return { paid, estimated: opusAllowance && isOpusFree(request) ? reference : paid };
 }

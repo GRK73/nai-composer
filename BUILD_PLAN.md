@@ -92,12 +92,20 @@
 - [novelai-bridge](https://github.com/RhNu/novelai-bridge/blob/main/docs/anlas-pricing.md)의 공개 웹 계산 검증 자료에서 V5 Full 텍스트 생성 계수를 확인했다. [NovelAI 공식 구독 안내](https://docs.novelai.net/en/subscription/)의 Opus 조건도 적용했다.
 - [NAIWeaver](https://github.com/ststoryweaver/NAIWeaver/blob/master/docs/NOVELAI_V5_RESEARCH_AND_PLAN.md)의 투명 배경 필드 조합을 명세와 대조했다.
 
-### M4 레퍼런스 — "시트 → 템플릿 → 2인 장면에서 섞임 없음"
-- [ ] V5 버킷 리사이즈·크롭 (SDStudio 이식), 캐시 키 재전송
-- [ ] 종류 변환 `toBaseCaption`/`parseBaseCaption` (명세 3.2 표)
-- [ ] 시트형 템플릿(5.9.4) + 레퍼런스 시트 생성 흐름, `refSyncHash` 어긋남 감지
-- [ ] 5단계 crossUC
-- [!] 첫 유료 레퍼런스 요청 1장으로 종류 문자열 확인
+### M4 레퍼런스 — "시트 → 템플릿 → 2인 장면의 섞임 완화"
+- [x] 97개 V5 이미지 버킷, 로그 종횡비 기준 선택·중앙 크롭·알파 유지. 준비한 PNG는 SHA-256 키로 앱 폴더에 저장.
+- [x] 종류 변환 `toBaseCaption`/`parseBaseCaption`, 옷 선호·강도·최대 16장·장당 5 Anlas 반영. 같은 이미지의 multipart 캐시 및 만료 시 재전송.
+- [x] 그림체·의상·캐릭터 레퍼런스 편집, PNG/WebP 그림체 가져오기에서 원본 이미지 등록. 장면별 캐릭터 레퍼런스 켜기·끄기.
+- [x] 레퍼런스·표정 시트 기본 제공과 칸별 편집. 캐릭터 빌더에서 시트 후보 4장 큐에 넣기 → 선택 → `refSyncHash`로 수정 감지.
+- [x] 5단계 crossUC. 공통 태그 제외, 색+의상 비교, 직접 제외·복원, 캐릭터당 상한 설정. 시트 칸별 뒷면 가림 적용.
+- [x] 브라우저·SQLite 모의 응답으로 알파 유지, 시트 후보 4장, 채택, 변경 감지, 2인 경고, 자동 UC 제외, 최종 레퍼런스 요청 구조 검증.
+- [!] 실제 NovelAI 출력·청구와 Tauri WebView의 신규 이미지 미리보기는 실기 검증 전. NovelAI 공식 문서상 두 인물의 캐릭터 레퍼런스는 서로 섞일 수 있으므로 앱에서 태그 완화와 슬롯별 비활성화를 제공.
+
+참고 자료
+
+- [NovelAI V5 발표](https://journal.novelai.net/precise-reference-v5/)와 [Precise Reference 가이드](https://docs.novelai.net/en/image/precisereference/)에서 비용, 옷 선호 기본값과 인물 혼합 제약을 확인했다.
+- [SDStudio](https://github.com/Dd154663/SDStudio/blob/main/src/renderer/backends/genVendors/naiReference.ts)의 버킷과 캡션 변환 결과를 대조했다.
+- [mcp-for-novelai](https://github.com/lwyq1209/mcp-for-novelai/blob/main/CHANGELOG.md)의 16장 상한·장면 작업과 레퍼런스 이미지 분리를, [novelai-bridge](https://github.com/RhNu/novelai-bridge/blob/main/docs/model-descriptors.md)의 요청 전 준비 단계를 참고했다.
 
 ### M5 3D 구도·자세 — "카메라를 움직이면 태그가 바로 바뀜"
 - [ ] CC0 남녀 모델 선정·라이선스 기록, VRM 뼈 이름 매핑
@@ -130,6 +138,7 @@
 | 2026-11-26 | 태그 원천을 V5 기준일(2026-06-01) 스냅샷으로 고정 (대조 #12). 선택지 `qipao` → `china dress`, 검사기에 "기준일 뒤 개명"·"기준일 뒤 새 태그" 판정 추가. tagcomplete CSV 제거. 색인 23,732개, TS 테스트 46개 |
 | 2026-12-05 | M2 완료 (앱 SQLite 저장은 미확인). 캐릭터 빌더·HEX 색·체형·의상 세트·그림체 프리셋·PNG/WebP/txt 가져오기·스튜디오 복사본 연결. 외형 카탈로그 순서 정렬. TS 테스트 75개 |
 | 2026-12-05 | M3 구현. 변형 3종 모의 요청 → SQLite 기록 3건 → 개별 레시피·시드 복원 확인. 장면 템플릿과 슬롯 편집 검증 |
+| 2026-12-05 | M4 구현. V5 Precise Reference, 시트 후보 4장·채택·동기화, 칸 편집, crossUC. 실제 생성·청구는 미검증 |
 
 ---
 

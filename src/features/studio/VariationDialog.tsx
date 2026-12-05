@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MAX_REFERENCES } from "../../core/api/references";
 import { estimateCost, hasOpusAllowance } from "../../core/api/cost";
 import type { SelectedTag, VariationPlan } from "../../core/model";
 import { pendingPlaceholders } from "../../core/scenes";
@@ -110,10 +111,11 @@ export function VariationDialog({ close }: { close: () => void }) {
         {seedError && <p className="error">{seedError}</p>}
         {duplicate && <p className="error">같은 축의 옵션은 서로 달라야 합니다.</p>}
         {summary.exceedsLimit && <p className="error">변형 생성 상한을 넘었습니다.</p>}
+        {request.references.length > MAX_REFERENCES && <p className="error">레퍼런스는 요청당 최대 {MAX_REFERENCES}장입니다.</p>}
         {failure && <p className="error">{failure}</p>}
         <div className="actions">
           <button disabled={!!seedError || submitting} onClick={() => { savePlan(plan); close(); }}>계획 저장</button>
-          <button className="primary" disabled={invalid || !inApp || !hasToken || !!queue?.paused || submitting || pendingPlaceholders(recipe)}
+          <button className="primary" disabled={invalid || request.references.length > MAX_REFERENCES || !inApp || !hasToken || !!queue?.paused || submitting || pendingPlaceholders(recipe)}
             onClick={() => {
               setFailure("");
               void generate(plan).then(() => { savePlan(plan); close(); }).catch((e) => setFailure(String(e)));

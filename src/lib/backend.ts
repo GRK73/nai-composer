@@ -53,7 +53,7 @@ export const backend = {
     need();
     return invoke<Account>("get_account");
   },
-  async enqueue(jobs: { id: string; body: RequestBody; label?: string }[]): Promise<string[]> {
+  async enqueue(jobs: { id: string; body: RequestBody; label?: string; referenceAssets?: string[] }[]): Promise<string[]> {
     need();
     return invoke<string[]>("enqueue_jobs", { jobs });
   },

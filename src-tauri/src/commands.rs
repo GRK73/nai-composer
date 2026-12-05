@@ -2,12 +2,12 @@
 
 use crate::error::{AppError, AppResult};
 use crate::queue::{JobInput, Queue, QueueSnapshot};
-use crate::secrets;
+use crate::{references, secrets};
 use serde::Serialize;
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 pub struct AppState {
     pub queue: Arc<Queue>,
@@ -33,6 +33,26 @@ pub fn has_token() -> bool {
 pub fn frontend_log(level: String, message: String) {
     let msg: String = message.chars().take(2000).collect();
     eprintln!("[frontend:{level}] {msg}");
+}
+
+#[tauri::command]
+pub async fn save_reference(app: AppHandle, png: String) -> AppResult<String> {
+    let data_dir = app.path().app_data_dir().map_err(|error| AppError::Io(error.to_string()))?;
+    tauri::async_runtime::spawn_blocking(move || references::save(&data_dir, &png))
+        .await.map_err(|error| AppError::Io(error.to_string()))?
+}
+
+#[tauri::command]
+pub fn reference_path(app: AppHandle, asset: String) -> AppResult<String> {
+    let data_dir = app.path().app_data_dir().map_err(|error| AppError::Io(error.to_string()))?;
+    references::path(&data_dir, &asset).map(|file| file.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn read_generated_image(app: AppHandle, path: std::path::PathBuf) -> AppResult<String> {
+    let data_dir = app.path().app_data_dir().map_err(|error| AppError::Io(error.to_string()))?;
+    tauri::async_runtime::spawn_blocking(move || references::generated_data(&data_dir, &path))
+        .await.map_err(|error| AppError::Io(error.to_string()))?
 }
 
 #[derive(Serialize)]

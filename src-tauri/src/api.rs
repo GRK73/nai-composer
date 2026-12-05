@@ -80,14 +80,15 @@ impl ImageCache {
     /// 반환: (이미 서버에 있다고 보는가, 키)
     fn mark(&self, data: &str, new_keys: &mut Vec<String>) -> (bool, String) {
         let k = self.key(data);
-        let mut sent = self.sent.lock().unwrap();
-        if sent.contains(&k) {
-            (true, k)
-        } else {
-            sent.insert(k.clone());
+        let cached = self.sent.lock().unwrap().contains(&k);
+        if !cached && !new_keys.contains(&k) {
             new_keys.push(k.clone());
-            (false, k)
         }
+        (cached, k)
+    }
+
+    fn remember(&self, keys: Vec<String>) {
+        self.sent.lock().unwrap().extend(keys);
     }
 
     pub fn forget(&self, keys: &[String]) {
@@ -213,7 +214,7 @@ pub fn validate_body(body: &Value) -> Result<(), ApiError> {
     if n != 1 {
         return Err(ApiError::Rejected("한 요청에 1장만 보냅니다 (n_samples = 1)".into()));
     }
-    if action == "infill" && params.contains_key("director_reference_images") {
+    if action == "infill" && ["director_reference_images", "director_reference_images_cached", "director_reference_descriptions"].iter().any(|key| params.contains_key(*key)) {
         return Err(ApiError::Rejected("V5 인페인트에는 레퍼런스를 함께 보낼 수 없습니다".into()));
     }
     Ok(())
@@ -330,20 +331,13 @@ impl NaiClient {
             .multipart(form)
             .send()
             .await;
-        let res = match res {
-            Ok(r) => r,
-            Err(e) => {
-                // 실패한 요청에서 처음 보낸 이미지는 서버에 없다고 본다
-                self.cache.forget(&new_keys);
-                return Err(ApiError::Network(e.to_string()));
-            }
-        };
+        let res = res.map_err(|e| ApiError::Network(e.to_string()))?;
         let status = res.status().as_u16();
         let bytes = res.bytes().await.map_err(|e| ApiError::Network(e.to_string()))?;
         if status == 200 || status == 201 {
+            self.cache.remember(new_keys);
             return extract_image(&bytes).map(SendOutcome::Image);
         }
-        self.cache.forget(&new_keys);
         let text = String::from_utf8_lossy(&bytes).to_string();
         if status == 400 {
             if let Some(stale) = invalid_cache_keys(&text) {
@@ -404,6 +398,7 @@ mod tests {
         let e1 = &p1["director_reference_images_cached"][0];
         assert!(e1.get("data").is_some());
         assert!(p1.get("director_reference_images").is_none());
+        cache.remember(new1.clone());
 
         let mut p2 = json!({"director_reference_images":[img]}).as_object().unwrap().clone();
         let new2 = cache.apply(&mut p2);

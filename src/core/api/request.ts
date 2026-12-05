@@ -2,6 +2,7 @@
 // 이미지는 base64로 본문 안에 넣고, Rust가 캐시 키·multipart 파트로 바꾼다.
 
 import type { AssembledRequest } from "../assemble/types";
+import { MAX_REFERENCES, toBaseCaption } from "./references";
 import { QUALITY_TAG_HINT, UC_PRESET_HINT } from "./presets";
 
 export const V5_MODEL = "nai-diffusion-5-full";
@@ -61,6 +62,19 @@ export function buildGenerateBody(a: AssembledRequest, seed: number): RequestBod
     // 웹 클라이언트가 함께 보내는 구형 필드
     characterPrompts: a.characters.map((c) => ({ prompt: c.prompt, uc: c.uc, center: center(c), enabled: true })),
   };
+  if (a.references.length > MAX_REFERENCES) throw new Error(`레퍼런스는 한 요청에 최대 ${MAX_REFERENCES}장입니다.`);
+  if (a.references.length) {
+    if (a.references.some((ref) => !Number.isFinite(ref.strength) || ref.strength < 0 || ref.strength > 5)) {
+      throw new Error("레퍼런스 강도는 0에서 5 사이여야 합니다.");
+    }
+    parameters.director_reference_descriptions = a.references.map((ref) => ({
+      caption: { base_caption: toBaseCaption(ref.kind, ref.preferSameOutfit), char_captions: [] },
+      legacy_uc: false,
+    }));
+    parameters.director_reference_strength_values = a.references.map((ref) => ref.strength);
+    parameters.director_reference_secondary_strength_values = a.references.map(() => 0);
+    parameters.director_reference_information_extracted = a.references.map(() => 1);
+  }
   if (s.transparentBackground) parameters.tag_hint_transparent_background = true;
   // `image_format` 필드 이름·값은 미확인 (명세 7장 #4). PNG가 기본이라 WebP일 때만 보낸다
   if (s.imageFormat === "webp") parameters.image_format = "webp";

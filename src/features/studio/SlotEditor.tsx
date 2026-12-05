@@ -11,6 +11,7 @@ import { useStudio } from "../../store/studio";
 import { SelectedChips } from "../common/SelectedChips";
 import { TagPicker } from "../common/TagPicker";
 import { StyleForm } from "../style/StyleForm";
+import { SheetEditor } from "./SheetEditor";
 import { OutfitEditor } from "./OutfitEditor";
 import { SLOT_CATEGORIES, slotColor, slotTitle } from "./slotMeta";
 
@@ -34,7 +35,7 @@ function CharTabs() {
   const recipe = useStudio((s) => s.recipe);
   const active = useStudio((s) => s.activeChar);
   const setActive = useStudio((s) => s.setActiveChar);
-  const chars = recipe.slots.filter((s): s is Extract<Slot, { type: "character" }> => s.type === "character" && s.enabled);
+  const chars = recipe.slots.filter((s): s is Extract<Slot, { type: "character" }> => s.type === "character" && s.enabled && (!recipe.sheetLayout || s.index === recipe.sheetLayout.character));
   return (
     <div className="tabs small">
       {chars.map((c) => (
@@ -113,6 +114,7 @@ function CharacterEditor({ slot }: { slot: Extract<Slot, { type: "character" }> 
   const refresh = useStudio((s) => s.refreshFromSource);
   const keep = useStudio((s) => s.keepSnapshot);
   const result = useStudio((s) => s.result);
+  const toggleReferences = useStudio((s) => s.toggleCharacterReferences);
   const openInBuilder = useCharacter((s) => s.open);
   const go = useNav((s) => s.go);
   const src = isPlaceholder(slot.source) ? null : slot.source;
@@ -155,6 +157,10 @@ function CharacterEditor({ slot }: { slot: Extract<Slot, { type: "character" }> 
           <button onClick={() => keep(slot.id, stored.updatedAt)}>그대로</button>
         </p>
       )}
+      {src && src.data.references.length > 0 && <label className="check">
+        <input type="checkbox" checked={slot.useReferences !== false} onChange={() => toggleReferences(slot.id)} />
+        이 장면에서 레퍼런스 {src.data.references.length}장 적용
+      </label>}
       <p className="muted small">레시피에는 템플릿의 복사본이 들어갑니다. 외형·체형은 여기서 잠겨 있고, 고치려면 빌더에서 고친 뒤 "반영"을 누르세요.</p>
       {block && (
         <div className="lines readonly">
@@ -202,6 +208,7 @@ export function SlotEditor() {
   const slot = useStudio((s) => s.recipe.slots.find((x) => x.id === s.selectedSlotId));
   const active = useStudio((s) => s.activeChar);
   const recipeId = useStudio((s) => s.recipe.id);
+  const sheet = useStudio((s) => s.recipe.sheetLayout);
   const setScene = useStudio((s) => s.setSceneSentences);
   if (!slot) return <div className="panel center muted">왼쪽에서 슬롯을 고르세요.</div>;
   return (
@@ -222,9 +229,11 @@ export function SlotEditor() {
       )}
       {slot.type === "composition" && (
         <>
-          <p className="muted small">3D 마네킹·카메라 판정은 M5에서 들어옵니다. 지금은 구도·자세 태그를 직접 고릅니다 (자세는 캐릭터 1에 붙음).</p>
-          <SlotChips slotId={slot.id} />
-          <SlotPicker slot={slot} />
+          <SheetEditor />
+          {sheet ? <p className="muted small">시트형에서는 각 칸의 좌표와 태그를 사용합니다.</p> : <>
+            <SlotChips slotId={slot.id} />
+            <SlotPicker slot={slot} />
+          </>}
         </>
       )}
       {slot.type === "expression" && (

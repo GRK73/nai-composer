@@ -1,6 +1,8 @@
 // 오른쪽: 조립된 결과 (명세 5.3.2). 줄 색 = 출처 슬롯 색, 누르면 그 슬롯으로 이동. 제외된 것은 흐리게 + 이유.
 
 import { useEffect, useState } from "react";
+import { MAX_REFERENCES, REFERENCE_KINDS, effectiveSameOutfit } from "../../core/api/references";
+import { ReferencePreview } from "../common/ReferenceEditor";
 import { estimateCost, hasOpusAllowance } from "../../core/api/cost";
 import { backend, inApp } from "../../lib/backend";
 import { useStudio, type JobView } from "../../store/studio";
@@ -37,6 +39,7 @@ export function ResultPanel() {
   const result = useStudio((s) => s.result);
   const select = useStudio((s) => s.selectSlot);
   const generate = useStudio((s) => s.generateOne);
+  const toggleCrossUc = useStudio((s) => s.toggleCrossUc);
   const jobs = useStudio((s) => s.jobs);
   const hasToken = useStudio((s) => s.hasToken);
   const queue = useStudio((s) => s.queue);
@@ -54,6 +57,7 @@ export function ResultPanel() {
   const r = result.request;
   const pct = Math.min(100, (result.tokens.estimated / result.tokens.limit) * 100);
   const cost = estimateCost(r, hasOpusAllowance(account));
+  const referenceOverflow = r.references.length > MAX_REFERENCES;
   const latest = jobs.find((j) => j.status === "done" && j.path);
 
   const doCopy = async (key: string, text: string) => {
@@ -87,7 +91,7 @@ export function ResultPanel() {
       )}
 
       {result.blocks.map((b) => {
-        const text = b.key === "base" ? r.base : b.key === "uc" ? r.uc : b.key.startsWith("charUc") ? r.characters.find((c) => `charUc${c.index}` === b.key)?.uc ?? "" : r.characters.find((c) => `char${c.index}` === b.key)?.prompt ?? "";
+        const text = b.copyText ?? (b.key === "base" ? r.base : b.key === "uc" ? r.uc : b.key.startsWith("charUc") ? r.characters.find((c) => `charUc${c.index}` === b.key)?.uc ?? "" : r.characters.find((c) => `char${c.index}` === b.key)?.prompt ?? "");
         if (!b.lines.length) return null;
         return (
           <section key={b.key} className="block">
@@ -97,22 +101,37 @@ export function ResultPanel() {
             </header>
             <div className="lines">
               {b.lines.map((l, i) => (
-                <button
-                  key={i}
-                  className={`line ${l.kind} ${l.excluded ? "excluded" : ""}`}
-                  style={{ borderColor: originColor(l.origin) }}
-                  title={l.excluded ? `제외: ${l.excluded}` : l.origin.slotType === "auto" ? "자동" : "누르면 출처 슬롯으로"}
-                  onClick={() => l.origin.slotType !== "auto" && select(l.origin.slotId)}
-                >
-                  {l.text}
-                  {l.excluded && <em> ({l.excluded})</em>}
-                </button>
+                <div className="cross-uc-line" key={i}>
+                  <button
+                    className={`line ${l.kind} ${l.excluded ? "excluded" : ""}`}
+                    style={{ borderColor: originColor(l.origin) }}
+                    title={l.excluded ? `제외: ${l.excluded}` : l.origin.slotType === "auto" ? "자동" : "누르면 출처 슬롯으로"}
+                    onClick={() => l.origin.slotType !== "auto" && select(l.origin.slotId)}
+                  >
+                    {l.crossUcFor && <small>자동 UC · </small>}{l.text}
+                    {l.excluded && <em> ({l.excluded})</em>}
+                  </button>
+                  {l.crossUcFor && l.crossUcKey && (!l.excluded || l.excluded === "직접 제외") && <button className="small"
+                    aria-label={`${l.text} 자동 UC ${l.excluded ? "복원" : "제외"}`}
+                    onClick={() => toggleCrossUc(l.crossUcFor!, l.crossUcKey!)}>{l.excluded ? "복원" : "제외"}</button>}
+                </div>
               ))}
             </div>
           </section>
         );
       })}
 
+      {r.references.length > 0 && <details className="block">
+        <summary>첨부 레퍼런스 {r.references.length}장</summary>
+        <div className="reference-grid">
+          {r.references.map((ref, i) => <article className="card" key={`${ref.imagePath}:${i}`}>
+            <ReferencePreview asset={ref.imagePath} alt={REFERENCE_KINDS[ref.kind]} />
+            <strong>{REFERENCE_KINDS[ref.kind]} · {ref.strength.toFixed(1)}</strong>
+            {effectiveSameOutfit(ref.kind, ref.preferSameOutfit) !== undefined && <span className="small">같은 의상 선호 {effectiveSameOutfit(ref.kind, ref.preferSameOutfit) ? "켬" : "끔"}</span>}
+            {ref.origin && <button onClick={() => select(ref.origin!.slotId)}>출처 슬롯</button>}
+          </article>)}
+        </div>
+      </details>}
       <div className="cost muted small">
         {r.settings.width}×{r.settings.height} · {r.settings.steps} steps · 레퍼런스 {r.references.length}장 ·{" "}
         예상 {cost.estimated} Anlas{cost.paid !== cost.estimated ? ` · Opus 할당량 소진 시 ${cost.paid} Anlas` : ""}
@@ -128,7 +147,7 @@ export function ResultPanel() {
       {seedError && <p className="error small">{seedError}</p>}
       <div className="actions">
         <button onClick={() => doCopy("all", all)}>{copied === "all" ? "복사됨" : "전체 복사"}</button>
-        <button className="primary" disabled={!inApp || !hasToken || queue?.paused || submitting || !!seedError} onClick={() => void generate()} title={!inApp ? "앱에서만 생성할 수 있습니다" : !hasToken ? "설정에서 토큰을 넣어 주세요" : ""}>
+        <button className="primary" disabled={!inApp || !hasToken || queue?.paused || submitting || !!seedError || referenceOverflow || result.warnings.some((w) => w.kind === "placeholder")} onClick={() => void generate()} title={!inApp ? "앱에서만 생성할 수 있습니다" : !hasToken ? "설정에서 토큰을 넣어 주세요" : ""}>
           1장 시험
         </button>
         <button onClick={() => setVarying(true)}>변형 생성</button>

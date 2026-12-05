@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { SIZE_PRESETS } from "../../core/api/presets";
 import type { GenSettings, StylePreset } from "../../core/model";
+import { ReferenceEditor } from "../common/ReferenceEditor";
 
 type ArtistRow = [string, number];
 let artistCache: ArtistRow[] | null = null;
@@ -88,6 +89,8 @@ export function StyleForm({
           {!/v5|diffusion 5/i.test(preset.sourceModel) && " — V5가 아닌 모델에서 온 그림체라 V5에서는 다르게 나올 수 있습니다."}
         </p>
       )}
+      <ReferenceEditor key={preset.id} mode="style" value={preset.styleRefs.map((ref) => ({ ...ref, kind: "style" }))}
+        onChange={(refs) => onChange({ styleRefs: refs.map(({ imagePath, strength }) => ({ imagePath, strength })) })} />
       <label>
         그림체 UC
         <textarea rows={2} value={preset.uc} onChange={(e) => onChange({ uc: e.target.value })} />

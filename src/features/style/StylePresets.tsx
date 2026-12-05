@@ -1,6 +1,9 @@
 // 그림체 프리셋 관리 (명세 5.2): 목록 · 편집 · 가져오기(NAI PNG/WebP 메타데이터, 그림체 txt) · 시험 1장
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { MAX_REFERENCES, REFERENCE_KINDS } from "../../core/api/references";
+import { inApp } from "../../lib/backend";
+import { importReference } from "../../lib/references";
 import { DEFAULT_SETTINGS, type StylePreset } from "../../core/model";
 import { parseStyleTxt, presetFromMeta, presetFromTxt } from "../../core/styleImport";
 import { readImageMeta, thumbnailDataUrl } from "../../lib/imageMetadata";
@@ -20,12 +23,20 @@ export function StylePresets({ query = "" }: { query?: string }) {
   const deleteStyle = useLibrary((s) => s.deleteStyle);
   const setStyleFromPreset = useStudio((s) => s.setStyleFromPreset);
   const go = useNav((s) => s.go);
+  const generateTest = useStudio((s) => s.generateStyleTest);
+  const submitting = useStudio((s) => s.submitting);
+  const queue = useStudio((s) => s.queue);
+  const hasToken = useStudio((s) => s.hasToken);
   const [draft, setDraft] = useState<StylePreset | null>(null);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [importNote, setImportNote] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [importImage, setImportImage] = useState<{ id: string; file: File }>();
+  const [loadingReference, setLoadingReference] = useState(false);
+  const activeDraft = useRef(draft);
+  activeDraft.current = draft;
 
   const edit = (patch: Partial<StylePreset>) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -43,15 +54,18 @@ export function StylePresets({ query = "" }: { query?: string }) {
         if (/\.txt$/i.test(file.name) || file.type === "text/plain") {
           const parsed = parseStyleTxt(await file.text());
           setDraft(presetFromTxt(parsed, newId("style"), base));
+          setImportImage(undefined);
           setImportNote(parsed.unparsed.length ? `해석하지 못한 설정 줄: ${parsed.unparsed.join(" / ")}` : "txt에서 그림체·UC·설정을 가져왔습니다.");
         } else {
           const meta = await readImageMeta(file);
           const p = presetFromMeta(meta, newId("style"), base);
           p.sampleImages = [await thumbnailDataUrl(file)];
           setDraft(p);
+          setImportImage({ id: p.id, file });
           setImportNote(
             `메타데이터를 가져왔습니다${meta.seed !== undefined ? ` (시드 ${meta.seed})` : ""}. 그림체 문자열에는 Base Prompt 전체가 들어 있으니 인원수·장면처럼 그림체가 아닌 부분은 지우세요.` +
-              (meta.characters.length ? ` 캐릭터 프롬프트 ${meta.characters.length}개는 가져오지 않았습니다.` : ""),
+              (meta.characters.length ? ` 캐릭터 프롬프트 ${meta.characters.length}개는 가져오지 않았습니다.` : "") +
+              (meta.referenceCaptions?.length ? ` 기록된 레퍼런스 종류: ${meta.referenceCaptions.map((ref) => REFERENCE_KINDS[ref.kind]).join(", ")}.` : ""),
           );
         }
         setDirty(true);
@@ -145,6 +159,22 @@ export function StylePresets({ query = "" }: { query?: string }) {
                 ))}
               </div>
             )}
+            {importImage?.id === draft.id && <button disabled={loadingReference || draft.styleRefs.length >= MAX_REFERENCES}
+              onClick={() => {
+                setLoadingReference(true);
+                void importReference(importImage.file).then((imagePath) => {
+                  const current = activeDraft.current;
+                  if (current?.id !== importImage.id) return;
+                  if (!current.styleRefs.some((ref) => ref.imagePath === imagePath) && current.styleRefs.length < MAX_REFERENCES) {
+                    edit({ styleRefs: [...current.styleRefs, { imagePath, strength: 1 }] });
+                  }
+                  setImportImage(undefined);
+                }).catch((e) => setMsg(String(e))).finally(() => setLoadingReference(false));
+              }}>가져온 이미지를 그림체 레퍼런스로 추가</button>}
+            <button disabled={!inApp || !hasToken || submitting || !!queue?.paused} onClick={() => {
+              setMsg(null);
+              void generateTest(draft).then(() => setMsg("현재 장면에 이 그림체를 적용한 시험 1장을 큐에 넣었습니다.")).catch((e) => setMsg(String(e)));
+            }}>현재 장면으로 시험 1장</button>
             <StyleForm preset={draft} onChange={edit} onSettings={(p) => edit({ settings: { ...draft.settings, ...p } })} />
             {dirty && <p className="muted small">저장하지 않은 변경이 있습니다.</p>}
             {msg && <p className="small">{msg}</p>}

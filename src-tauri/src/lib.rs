@@ -6,6 +6,7 @@ mod db;
 mod error;
 mod gate;
 mod queue;
+mod references;
 mod secrets;
 mod storage;
 
@@ -38,6 +39,9 @@ pub fn run() {
             commands::get_account,
             commands::enqueue_jobs,
             commands::queue_control,
+            commands::save_reference,
+            commands::reference_path,
+            commands::read_generated_image,
         ])
         .run(tauri::generate_context!())
         .expect("NAI Composer 실행 실패");

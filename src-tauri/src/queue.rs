@@ -8,7 +8,7 @@
 use crate::api::{ApiError, NaiClient, SendOutcome};
 use crate::error::AppError;
 use crate::gate::RequestGate;
-use crate::{secrets, storage};
+use crate::{references, secrets, storage};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashSet, VecDeque};
@@ -22,10 +22,13 @@ pub const MAX_RETRIES: u32 = 4;
 pub const RETRY_BASE_SECS: u64 = 15;
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct JobInput {
     pub id: String,
     /// NAI 요청 본문 전체 (이미지는 base64로 본문 안에)
     pub body: Value,
+    #[serde(default)]
+    pub reference_assets: Vec<String>,
     /// 화면에 보일 짧은 이름 (선택)
     #[serde(default)]
     pub label: Option<String>,
@@ -122,9 +125,16 @@ impl Queue {
     }
 
     pub async fn enqueue(&self, app: &AppHandle, jobs: Vec<JobInput>) -> Result<Vec<String>, AppError> {
+        let mut checked_assets = HashSet::new();
         for j in &jobs {
             storage::safe_id(&j.id)?;
             crate::api::validate_body(&j.body)?;
+            references::validate_job(&j.body, &j.reference_assets)?;
+            for asset in &j.reference_assets {
+                if checked_assets.insert(asset) {
+                    references::path(&self.data_dir, asset)?;
+                }
+            }
         }
         let ids: Vec<String> = jobs.iter().map(|j| j.id.clone()).collect();
         {
@@ -244,6 +254,10 @@ impl Queue {
     }
 
     async fn process(&self, app: &AppHandle, job: &JobInput) -> Outcome {
+        let mut body = job.body.clone();
+        if let Err(error) = references::attach(&self.data_dir, &mut body, &job.reference_assets) {
+            return Outcome::Failed(error.to_string());
+        }
         let mut attempt: u32 = 0; // 재시도 횟수
         let mut backoff = Duration::ZERO;
         let mut resent_stale = false;
@@ -272,7 +286,7 @@ impl Queue {
                             return Err(ApiError::Rejected("취소됨".into()));
                         }
                         Self::emit_job(app, JobEvent { id: job.id.clone(), status: "running".into(), attempt: Some(attempt), ..Default::default() });
-                        self.client.generate_once(&token, &job.body).await
+                        self.client.generate_once(&token, &body).await
                     },
                 )
                 .await;
@@ -333,6 +347,7 @@ mod tests {
             pending: VecDeque::from([JobInput {
                 id: "pending".into(),
                 body: Value::Null,
+                reference_assets: vec![],
                 label: None,
             }]),
             ..State::default()
