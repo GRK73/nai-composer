@@ -41,9 +41,21 @@ describe("검사기 (명세 4.3)", () => {
     expect(autoFix(c)).toBe("peace sign");
   });
   it("Danbooru 폐지 → 대체", () => {
-    const c = db.check("china dress");
+    const c = db.check("hairpin");
     expect(c.status).toBe("retired");
-    expect(autoFix(c)).toBe("qipao");
+    expect(autoFix(c)).toBe("hairclip");
+  });
+  it("V5 기준일 뒤에 생긴 새 이름은 V5 이름으로 (qipao → china dress)", () => {
+    const c = db.check("qipao");
+    expect(c).toMatchObject({ status: "alias", canonical: "china dress", afterBaseline: true });
+    expect(autoFix(c)).toBe("china dress");
+    expect(db.check("china dress").status).toBe("ok");
+  });
+  it("V5 기준일 뒤에 생긴 태그는 경고", () => {
+    expect(db.check("mechanical magical girl").status).toBe("newer");
+  });
+  it("새 이름으로 검색해도 V5 이름 선택지가 나옴", () => {
+    expect(db.search("qipao")[0].tag).toBe("china dress");
   });
   it("대체가 하나로 안 정해지는 폐지 태그는 자동 교체 안 함", () => {
     expect(autoFix(db.check("three quarter view"))).toBeUndefined();

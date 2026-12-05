@@ -30,9 +30,22 @@ export interface SearchOptions {
   limit?: number;
 }
 
+/** V5 기준일 뒤에 Danbooru에서 생긴 변화 (scripts/build-tag-index.mjs가 만듦) */
+export interface PostBaseline {
+  baseline: string;
+  latest: string | null;
+  /** 새 이름 → 기준일 이름 */
+  renamedAfter: Record<string, string>;
+  /** 기준일에 없던 태그 [태그, 사용량] */
+  newTags: [string, number][];
+}
+
 export type TagCheck =
   | { status: "ok"; tag: string; count: number }
-  | { status: "alias"; tag: string; canonical: string; count: number }
+  /** afterBaseline: 기준일 뒤에 생긴 새 이름이라 V5 이름으로 바꿈 */
+  | { status: "alias"; tag: string; canonical: string; count: number; afterBaseline?: boolean }
+  /** V5 기준일 뒤에 생긴 태그 → 모델이 모를 수 있음 */
+  | { status: "newer"; tag: string; count: number }
   | { status: "renamed"; tag: string; replacement: string }
   | { status: "retired"; tag: string; hint: string; replacement?: string }
   | { status: "weak"; tag: string; count: number }
@@ -44,7 +57,8 @@ export function normalizeQuery(q: string): string {
   return q.trim().toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ");
 }
 
-export function createTagDb(entries: TagEntry[], index: IndexRow[], replacements: Replacements): TagDb {
+export function createTagDb(entries: TagEntry[], index: IndexRow[], replacements: Replacements, post?: PostBaseline): TagDb {
+  const newTags = new Map(post?.newTags ?? []);
   const byId = new Map(entries.map((e) => [e.id, e]));
   const tree = new Map<TagCategory, Map<string, TagEntry[]>>();
   for (const e of entries) {
@@ -107,8 +121,12 @@ export function createTagDb(entries: TagEntry[], index: IndexRow[], replacements
     if (renamedTargets.has(tag)) return { status: "ok", tag, count: counts.get(tag) ?? 0 };
     const count = counts.get(tag);
     if (count !== undefined) return count < 1000 ? { status: "weak", tag, count } : { status: "ok", tag, count };
+    const renamedTo = post?.renamedAfter[tag];
+    if (renamedTo) return { status: "alias", tag, canonical: renamedTo, count: counts.get(renamedTo) ?? 0, afterBaseline: true };
     const canonical = aliasOf.get(tag);
     if (canonical) return { status: "alias", tag, canonical, count: counts.get(canonical) ?? 0 };
+    const newer = newTags.get(tag);
+    if (newer !== undefined) return { status: "newer", tag, count: newer };
     // 비슷한 태그 제안: 단어를 공유하는 상위 태그
     const words = tag.split(" ").filter((w) => w.length > 2);
     const suggestions: string[] = [];

@@ -4,8 +4,8 @@
 
 | 폴더 | 원본 | 쓰는 곳 |
 |---|---|---|
-| `HDiffusion__historical-danbooru-tag-counts/danbooru-YYYY-MM-DD.csv` | https://huggingface.co/datasets/HDiffusion/historical-danbooru-tag-counts (Apache-2.0, 매일 갱신) | 태그 색인 **1순위** (가장 최근 파일을 씀) |
-| `DominikDoom__a1111-sd-webui-tagcomplete/tags/danbooru.csv` | https://github.com/DominikDoom/a1111-sd-webui-tagcomplete | 태그 색인 2순위 (2025-01-03 이후 갱신 없음) |
+| `HDiffusion__historical-danbooru-tag-counts/danbooru-2026-06-01.csv` | https://huggingface.co/datasets/HDiffusion/historical-danbooru-tag-counts (Apache-2.0, 매일 갱신) | 태그 색인 **V5 기준일** (`src/data/tag-source.json`) |
+| `HDiffusion__historical-danbooru-tag-counts/danbooru-2026-11-25.csv` | 위와 같음 | 기준일 뒤 개명·새 태그 판정 (가장 최근 파일) |
 | `Dd154663__SDStudio/.../naiReference.ts` | https://github.com/Dd154663/SDStudio | V5 레퍼런스 종류 변환·버킷 (M4) |
 | `Dd154663__SDStudio/.../naiModelCapabilities.ts` | 위와 같음 | V5 Full 능력값 상수 |
 | `shiza2xx__nai-prompt-studio/src/image-metadata.ts` | https://github.com/shiza2xx/nai-prompt-studio | PNG/WebP 메타데이터 읽기 (M2) |

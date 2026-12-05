@@ -73,7 +73,11 @@ export function Settings() {
       <section>
         <h2>태그 데이터</h2>
         <p className="muted small">
-          원천: {source.source} · 빌드 {source.builtAt.slice(0, 10)} · 갱신은 `npm run tags`
+          원천: {source.source} · 빌드 {source.builtAt.slice(0, 10)} · 다시 빌드는 `npm run tags`
+        </p>
+        <p className="muted small">
+          선택지와 내보내는 태그 이름은 V5 학습 시기 스냅샷({source.baseline}) 기준입니다. 그 뒤 Danbooru에서 바뀐 이름은 입력하면 V5 이름으로 바꾸고
+          {source.latest ? ` (비교: ${source.latest})` : ""}, 그 뒤에 생긴 태그는 경고합니다.
         </p>
       </section>
     </div>

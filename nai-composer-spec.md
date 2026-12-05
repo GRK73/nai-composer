@@ -2,7 +2,7 @@
 
 > NovelAI Diffusion V5 Full 전용 프롬프트 자동화 데스크톱 앱
 > 문서 버전 0.6 · 2026-11-25 · 구상 단계 (구현 전)
-> 0.6 변경: 인원 최대 2명 · 시트형 템플릿의 반복 배치 · 슬롯 타입 정리(공통 필드, 복사본 보관) · 키는 태그가 배율을 정함 · 레퍼런스 종류 저장 방식(SDStudio 방식) · 텍스트 슬롯과 Quality Tags 규칙
+> 0.6 변경: 태그 원천을 V5 기준일 스냅샷으로(4.1) · 인원 최대 2명 · 시트형 템플릿의 반복 배치 · 슬롯 타입 정리(공통 필드, 복사본 보관) · 키는 태그가 배율을 정함 · 레퍼런스 종류 저장 방식(SDStudio 방식) · 텍스트 슬롯과 Quality Tags 규칙
 > 0.5 변경: 참고 구현 반영 (차용 계획, 카메라 기준값, 태그 원천, 메타데이터, 3D 조작 UX)
 
 ---
@@ -341,10 +341,13 @@ interface HistoryItem {
 ## 4. 태그 데이터베이스
 
 ### 4.1 원천
-- Danbooru 태그 목록(태그, 사용량, 별칭). 1차 원천은 `a1111-sd-webui-tagcomplete`(MIT)의 `tags/danbooru.csv`
-  - 형식: `태그,타입,사용량,"별칭1,별칭2"` · 약 14만 줄 · 타입 0 일반 / 1 작가 / 3 작품 / 4 캐릭터 / 5 메타
+- Danbooru 태그 목록(태그, 사용량, 별칭). 원천은 `HDiffusion/historical-danbooru-tag-counts`(Apache-2.0)의 일일 스냅샷 `danbooru-YYYY-MM-DD.csv`
+  - 형식: `태그,타입,사용량,"별칭1,별칭2"` · 타입 0 일반 / 1 작가 / 3 작품 / 4 캐릭터 / 5 메타
   - 일반 태그(0)는 선택지 카탈로그 원천, **작가 태그(1)는 그림체 프리셋의 작가 자동완성**에 사용
-  - 갱신: 해당 레포의 CSV 업데이트를 주기적으로 가져오는 스크립트
+  - **V5 기준일 고정:** 선택지 검증·색인·내보내는 태그 이름은 V5 학습 시기 스냅샷 하나를 따른다 (현재 2026-06-01, `src/data/tag-source.json`. SDStudio도 같은 날짜를 씀). 모델은 그 시점 이름을 배웠으므로, 최신 Danbooru 이름을 따라가지 않는다
+  - **기준일 뒤 변화:** 가장 최근 스냅샷과 비교해 (1) 뒤에 바뀐 새 이름(예: 2026-07 말 `china dress` → `qipao`)은 별칭으로만 받아 V5 이름으로 바꾸고 (2) 뒤에 생긴 태그는 "모델이 모를 수 있음"으로 경고한다
+  - 갱신: 새 NAI 모델이 나오면 기준일을 그 모델 학습 시기로 옮긴다. 애매한 태그는 NAI 태그 추천(`suggest-tags`)이나 1장 시험으로 확인
+  - 쓰지 않는 원천: `a1111-sd-webui-tagcomplete`의 `danbooru.csv` (2025-01-03 이후 갱신 없음, 2025년 신발 태그 분리 등이 빠짐)
 - NAI V5 전용 태그(`year 2025`, `has alpha`, 복잡도 태그 등)는 따로 목록을 관리한다.
 - NAI가 이름을 바꾼 태그(`v` → `peace sign` 등)와 Danbooru에서 폐지된 태그(`three quarter view` 등)를 대체표로 관리한다.
 
@@ -396,7 +399,7 @@ NAI는 HEX를 이해하지 못하고, `crimson`·`burgundy` 같은 색 이름도
 - 키를 뺀 체형은 3D와 연동하지 않음. 프리셋 카드에는 실루엣 일러스트만
 - 아담 프리셋은 `petite`를 직접 넣지 않고 키 단계를 "작음"으로 바꾼다 (태그 중복 방지)
 
-**키 단계** (Danbooru 사용량은 tagcomplete `danbooru.csv` 기준, 2026-11-25 확인)
+**키 단계** (Danbooru 사용량은 2026-11-25 스냅샷 기준. V5 기준일 2026-06-01에서도 모두 정식 태그)
 
 | 단계 | 여성 모델 | 남성 모델 | 3D 배율 기본값 | 미세 조정 범위 |
 |---|---|---|---|---|
@@ -865,7 +868,7 @@ interface SheetLayout {
 | `core/api` 모델 능력값 | SDStudio `naiModelCapabilities.ts` | V5 Full 값(토큰 1,471 · 레퍼런스 강도 5 · Fidelity 없음 · 인페인트 모델 ID · 레퍼런스+인페인트 불가) | V5 Full 항목만 상수로 옮김 |
 | `core/api` 요청 구조 | caru-ini/novelai-sdk, obzawa/nai-cli, NovelAI-Image-MCP | multipart 파트 이름, 캐시 키 재전송, 오류 처리 | 비교 확인용 (Rust로 새로 작성) |
 | `storage` 메타데이터 읽기 | shiza2xx/nai-prompt-studio `src/image-metadata.ts` | PNG 텍스트 청크·stealth 알파, WebP EXIF UserComment 파싱 | TS 이식 (프런트엔드) 또는 같은 규칙으로 Rust 작성 |
-| `core/tagdb` | DominikDoom/a1111-sd-webui-tagcomplete `tags/danbooru.csv` | 태그·타입·사용량·별칭 원천 데이터 | 빌드 스크립트로 가공해 앱 데이터에 포함 |
+| `core/tagdb` | HDiffusion/historical-danbooru-tag-counts (Apache-2.0) | 태그·타입·사용량·별칭 원천 데이터 (V5 기준일 스냅샷 + 최신 스냅샷 비교) | 빌드 스크립트로 가공해 앱 데이터에 포함 (4.1) |
 | `core/tagdb` 검색 | toss/es-hangul | `getChoseong` 초성 추출 | npm 의존성 |
 | `three` 뼈대 | pixiv/three-vrm | VRM 휴머노이드 뼈 이름 규칙 | npm 의존성 (모델을 VRM으로 쓰지 않더라도 이름 규칙은 따름) |
 | `three` 편집기 UX | ZhUyU1997/open-pose-editor | 관절 선택·회전 고리, 카메라 조작, 장면 저장 구조 | 구조 참고 후 새로 작성 (OpenPose 뼈대라 직접 이식은 안 함) |

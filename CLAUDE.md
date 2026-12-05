@@ -27,6 +27,7 @@ NovelAI Diffusion **V5 Full 전용** 데스크톱 앱. 사용자가 프롬프트
 | 체형 | 캐릭터 템플릿의 **태그로만** 표현 | 3D 연동 |
 | 키 | **키 태그 단계가 3D 배율을 정함.** 여: `petite` / 없음 / `tall female`, 남: 문장 / 없음 / `tall`. 배율 0.90 / 1.00 / 1.10 + 단계 안에서만 3D 미세 조정. 2인 키 비율 ≥1.12 `height difference`, ≥1.35 `size difference` | 배율이 태그를 정하는 방식 |
 | 레퍼런스 종류 저장 | API 기본 문자열(`character`·`character&style`·`style`·`costume`) + `preferSameOutfit?`. `_mainoutfit`·`_anyoutfit`은 보낼 때만 생성 (SDStudio 방식) | `outfit` 같은 자체 이름 |
+| 태그 원천 | **V5 학습 시기 Danbooru 스냅샷(2026-06-01) 고정.** 내보내는 이름은 이 날짜 기준(`china dress`, `qipao` 아님). 이후 개명은 별칭, 이후 새 태그는 경고 | tagcomplete CSV(2025-01, 너무 오래됨), 최신 Danbooru 따라가기 |
 | 자세 입력 | **기본 자세·2인 체위 프리셋이 메인.** 3D는 각도·배치·미세 조정 | 사진 → 자세 추출 |
 | 이미지 형식 | PNG / WebP 선택, 기본 PNG | — |
 | 인페인트 | 포함 (V5 Full 인페인트, 레퍼런스 없이) | V4.5 인페인트 예외 허용 |
@@ -236,7 +237,7 @@ src/data/   태그 DB · 자세 프리셋 · 색 테이블 (JSON)
 | V5 레퍼런스 타입·버킷 | `refs/Dd154663__SDStudio/src/renderer/backends/genVendors/naiReference.ts` |
 | V5 모델 능력값 | `…/genVendors/naiModelCapabilities.ts` |
 | PNG/WebP 메타데이터 | `refs/shiza2xx__nai-prompt-studio/src/image-metadata.ts` |
-| 태그 원천 | `refs/DominikDoom__a1111-sd-webui-tagcomplete/tags/danbooru.csv` (`태그,타입,사용량,"별칭"`, 타입 0 일반 / 1 작가 / 3 작품 / 4 캐릭터 / 5 메타) |
+| 태그 원천 | `refs/HDiffusion__historical-danbooru-tag-counts/danbooru-YYYY-MM-DD.csv` (Apache-2.0, `태그,타입,사용량,"별칭"`, 타입 0 일반 / 1 작가 / 3 작품 / 4 캐릭터 / 5 메타). **V5 기준일 2026-06-01** 파일이 기준, 최신 파일은 이후 개명·새 태그 판정용 |
 | 초성 | `es-hangul` `getChoseong` |
 | 뼈 이름 | `@pixiv/three-vrm` 휴머노이드 규칙 |
 | 3D 조작 UX | `refs/ZhUyU1997__open-pose-editor` (관절 고리 회전, 왼드래그 궤도·오른드래그 이동) |

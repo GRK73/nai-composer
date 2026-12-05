@@ -10,7 +10,7 @@ sweater dress | 니트 원피스 | 스웨터 드레스
 gown | 롱 드레스 | 이브닝 드레스 | regions=chest,waist,hips,thighs,knees,calves
 wedding dress | 웨딩드레스 | 신부 드레스 | regions=chest,waist,hips,thighs,knees,calves
 maid | 메이드복 | 메이드
-qipao | 치파오 | 차이나 드레스
+china dress | 치파오 | 차이나 드레스, qipao
 kimono | 기모노 | 일본 전통옷 | regions=chest,waist,hips,thighs,knees,calves
 yukata | 유카타 | 여름 기모노 | regions=chest,waist,hips,thighs,knees,calves
 hanbok | 한복 | 전통 한복 | regions=chest,waist,hips,thighs,knees,calves

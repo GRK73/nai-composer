@@ -1,5 +1,5 @@
 {
-  "_source": "novelai-prompt-builder-v5 스킬 official-prompt-reference.md·tagcheck.py (2026-09-03 확인) + 명세 4.1. 입력 검사기가 자동 교체에 쓴다.",
+  "_source": "NAI 개명(renamed)은 스킬 official-prompt-reference.md. 폐지(retired)는 V5 기준 스냅샷(2026-06-01)에서 정식 태그가 아닌 것만 둔다. china dress는 2026-07 말 qipao로 바뀌어 V5 기준으로는 정식 태그라 뺐다 (BUILD_PLAN 0장 #12).",
   "renamed": {
     "v": "peace sign",
     "double v": "double peace",
@@ -25,7 +25,7 @@
     "orange footwear": "orange shoes / orange boots",
     "cross-laced footwear": "cross-laced shoes / cross-laced boots",
     "platform footwear": "platform shoes / platform boots",
-    "toeless footwear": "toeless shoes / toeless boots",
+    "toeless footwear": "open-toe shoes / toeless boots",
     "topless": "topless female / topless male",
     "alternate breast size": "alternate breast size (larger) / (smaller)",
     "alternate hair length": "alternate hair length (longer) / (shorter)",
@@ -33,7 +33,6 @@
     "hand between legs": "hand between own legs",
     "hairpin": "hairclip",
     "cabbie hat": "newsboy cap",
-    "china dress": "qipao",
     "presenting": "presenting own body",
     "night sky": "night, starry sky",
     "multicolored clothes": "옷 이름을 직접 (multicolored dress 등)",
@@ -53,7 +52,6 @@
     "hand between legs": "hand between own legs",
     "hairpin": "hairclip",
     "cabbie hat": "newsboy cap",
-    "china dress": "qipao",
     "presenting": "presenting own body",
     "dark blue hair": "blue hair",
     "machinery": "machine",

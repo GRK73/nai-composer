@@ -1,15 +1,21 @@
 // 태그 데이터 빌드 (명세 4.1·4.2)
 //
 // 입력
-//   refs/DominikDoom__a1111-sd-webui-tagcomplete/tags/danbooru.csv   태그,타입,사용량,"별칭" (MIT)
-//   src/data/tags/*.txt                                             직접 고른 선택지 (한글 이름·별칭·메타데이터)
-//   src/data/tag-replacements.json                                  NAI 개명·Danbooru 폐지 대체표
+//   src/data/tag-source.json                       V5 기준 스냅샷 날짜 (baseline)
+//   refs/HDiffusion__historical-danbooru-tag-counts/danbooru-YYYY-MM-DD.csv   태그,타입,사용량,"별칭" (Apache-2.0)
+//   src/data/tags/*.txt                            직접 고른 선택지 (한글 이름·별칭·메타데이터)
+//   src/data/tag-replacements.json                 NAI 개명·Danbooru 폐지 대체표
 // 출력
-//   src/data/generated/tag-index.json   일반 태그 색인 (검사기·자유 입력 자동완성)
-//   src/data/generated/artist-index.json 작가 태그 색인 (그림체 프리셋 자동완성, M2)
-//   src/data/generated/tagdb.json       선택지 TagEntry 목록
+//   src/data/generated/tag-index.json      일반 태그 색인 (기준일). 기준일 뒤에 바뀐 새 이름은 별칭으로 붙음
+//   src/data/generated/post-baseline.json  기준일 뒤 개명(새 이름 → V5 이름)·새로 생긴 태그
+//   src/data/generated/artist-index.json   작가 태그 색인 (그림체 프리셋 자동완성, M2)
+//   src/data/generated/tagdb.json          선택지 TagEntry 목록
 //
-// 실행: npm run tags      (선택지 파일에 Danbooru에 없는 태그가 있으면 실패)
+// 실행: npm run tags      (선택지에 기준일 스냅샷의 정식 태그가 아닌 것이 있으면 실패)
+//
+// 왜 기준일인가: V5는 NAI가 가진 특정 시점의 데이터로 학습했다. 그 뒤 Danbooru가 바꾼 이름
+// (예: 2026-07 말 china dress → qipao)은 모델이 모를 수 있다. 그래서 내보내는 이름은 기준일을 따르고,
+// 더 새 스냅샷은 사용자가 새 이름을 입력해도 알아듣게 하는 데만 쓴다. (BUILD_PLAN 0장 #12)
 
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -17,22 +23,23 @@ import { fileURLToPath } from "node:url";
 import { getChoseong } from "es-hangul";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-// 태그 원천: 가장 최근 Danbooru 스냅샷을 쓴다 (명세 4.1 "주기적으로 가져오기").
-//  1순위 HDiffusion/historical-danbooru-tag-counts (Apache-2.0, 매일 갱신) — refs/에 danbooru-YYYY-MM-DD.csv
-//  2순위 a1111-sd-webui-tagcomplete danbooru.csv (MIT, 2025-01-03 이후 갱신 없음 → china dress→qipao 같은 개명이 빠짐)
 const HD_DIR = join(ROOT, "refs/HDiffusion__historical-danbooru-tag-counts");
-const TAGCOMPLETE_CSV = join(ROOT, "refs/DominikDoom__a1111-sd-webui-tagcomplete/tags/danbooru.csv");
-function pickCsv() {
-  try {
-    const snaps = readdirSync(HD_DIR).filter((f) => /^danbooru-\d{4}-\d{2}-\d{2}\.csv$/.test(f)).sort();
-    if (snaps.length) return { path: join(HD_DIR, snaps.at(-1)), label: `HDiffusion ${snaps.at(-1)}` };
-  } catch {
-    // 폴더 없음 → 2순위
-  }
-  return { path: TAGCOMPLETE_CSV, label: "tagcomplete danbooru.csv" };
+const HD_URL = "https://huggingface.co/datasets/HDiffusion/historical-danbooru-tag-counts/resolve/main";
+const SOURCE_CONFIG = JSON.parse(readFileSync(join(ROOT, "src/data/tag-source.json"), "utf8"));
+const BASELINE_FILE = `danbooru-${SOURCE_CONFIG.baseline}.csv`;
+const BASELINE_CSV = join(HD_DIR, BASELINE_FILE);
+/** 기준일보다 새 스냅샷 중 가장 최근 것 (없으면 null) */
+function latestCsv() {
+  const snaps = readdirSync(HD_DIR).filter((f) => /^danbooru-\d{4}-\d{2}-\d{2}\.csv$/.test(f) && f > BASELINE_FILE).sort();
+  return snaps.length ? snaps.at(-1) : null;
 }
-const SOURCE = pickCsv();
-const CSV = SOURCE.path;
+try {
+  readFileSync(BASELINE_CSV, { flag: "r" }).length;
+} catch {
+  console.error(`기준 스냅샷이 없습니다: ${BASELINE_CSV}\n받기: ${HD_URL}/${BASELINE_FILE}`);
+  process.exit(1);
+}
+const LATEST_FILE = latestCsv();
 const SRC_DIR = join(ROOT, "src/data/tags");
 const OUT_DIR = join(ROOT, "src/data/generated");
 const REPLACEMENTS = JSON.parse(readFileSync(join(ROOT, "src/data/tag-replacements.json"), "utf8"));
@@ -69,11 +76,11 @@ function parseCsvLine(line) {
   return { tag: m[1], type: Number(m[2]), count: Number(m[3]), aliases };
 }
 
-function loadCsv() {
+function loadCsv(path) {
   const general = new Map(); // tag → {count, aliases}
   const artists = [];
   const aliasOf = new Map(); // alias → tag
-  for (const line of readFileSync(CSV, "utf8").split(/\r?\n/)) {
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
     if (!line.trim()) continue;
     const r = parseCsvLine(line);
     if (!r) continue;
@@ -131,7 +138,33 @@ function slug(s) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 
-function buildEntries(csv) {
+/**
+ * 기준일 뒤에 생긴 변화.
+ *  renamedAfter: 새 이름 → 기준일 이름 (예: qipao → china dress). 입력은 받되 내보낼 땐 기준일 이름
+ *  newTags: 기준일에 없던 태그 (사용량 1,000+). 모델이 모를 수 있어 경고
+ */
+function computePostBaseline(base, latest) {
+  const renamedAfter = {};
+  const newTags = [];
+  if (!latest) return { renamedAfter, newTags };
+  for (const [tag] of latest.general) {
+    if (base.general.has(tag)) continue;
+    const old = base.aliasOf.get(tag);
+    if (old && base.general.has(old)) renamedAfter[tag] = old;
+  }
+  for (const [old] of base.general) {
+    if (latest.general.has(old)) continue;
+    const now = latest.aliasOf.get(old);
+    if (now && !base.general.has(now)) renamedAfter[now] = old;
+  }
+  for (const [tag, v] of latest.general) {
+    if (v.count >= WEAK_COUNT && !base.general.has(tag) && !base.aliasOf.has(tag) && !renamedAfter[tag]) newTags.push([tag, v.count]);
+  }
+  newTags.sort((a, b) => b[1] - a[1]);
+  return { renamedAfter, newTags };
+}
+
+function buildEntries(csv, post) {
   const entries = [];
   const problems = [];
   for (const file of readdirSync(SRC_DIR).filter((f) => f.endsWith(".txt")).sort()) {
@@ -165,13 +198,15 @@ function buildEntries(csv) {
       if (REPLACEMENTS.renamed[tag]) problems.push(`${where} NAI 개명 태그: ${tag} → ${REPLACEMENTS.renamed[tag]}`);
       if (REPLACEMENTS.retired[tag]) problems.push(`${where} 폐지 태그: ${tag} (${REPLACEMENTS.retired[tag]})`);
       if (count === undefined) {
-        if (csv.aliasOf.has(tag) && !RENAMED_TARGETS.has(tag)) problems.push(`${where} 별칭입니다: ${tag} → ${csv.aliasOf.get(tag)}`);
+        if (post.renamedAfter[tag]) problems.push(`${where} V5 기준일 뒤에 생긴 이름: ${tag} → ${post.renamedAfter[tag]}를 쓰세요`);
+        else if (csv.aliasOf.has(tag) && !RENAMED_TARGETS.has(tag)) problems.push(`${where} 별칭입니다: ${tag} → ${csv.aliasOf.get(tag)}`);
         else if (!NAI_TAGS.has(tag) && !RENAMED_TARGETS.has(tag)) problems.push(`${where} Danbooru에 없는 태그: ${tag}`);
         count = 0;
       }
       const d = CATEGORY_DEFAULTS[category];
       const userAliases = (aliasRaw ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-      const dbAliases = csv.general.get(tag)?.aliases ?? [];
+      const newerNames = Object.entries(post.renamedAfter).filter(([, old]) => old === tag).map(([n]) => n);
+      const dbAliases = [...(csv.general.get(tag)?.aliases ?? []), ...newerNames];
       entries.push({
         id: `${category}.${slug(tag)}`,
         tag,
@@ -217,25 +252,42 @@ function buildEntries(csv) {
 }
 
 function main() {
-  const csv = loadCsv();
+  const csv = loadCsv(BASELINE_CSV);
+  const latest = LATEST_FILE ? loadCsv(join(HD_DIR, LATEST_FILE)) : null;
+  const post = computePostBaseline(csv, latest);
   mkdirSync(OUT_DIR, { recursive: true });
 
+  // 기준일 뒤 새 이름은 기준일 태그의 별칭으로 붙인다 (검색·검사기가 알아듣게)
+  const newerOf = new Map();
+  for (const [n, old] of Object.entries(post.renamedAfter)) {
+    if (!newerOf.has(old)) newerOf.set(old, []);
+    newerOf.get(old).push(n);
+  }
   const index = [...csv.general.entries()]
     .filter(([, v]) => v.count >= INDEX_MIN_COUNT)
     .sort((a, b) => b[1].count - a[1].count)
-    .map(([tag, v]) => (v.aliases.length ? [tag, v.count, v.aliases.join(",")] : [tag, v.count]));
+    .map(([tag, v]) => {
+      const aliases = [...new Set([...v.aliases, ...(newerOf.get(tag) ?? [])])];
+      return aliases.length ? [tag, v.count, aliases.join(",")] : [tag, v.count];
+    });
   writeFileSync(join(OUT_DIR, "tag-index.json"), JSON.stringify(index));
+  writeFileSync(join(OUT_DIR, "post-baseline.json"), JSON.stringify({ baseline: SOURCE_CONFIG.baseline, latest: LATEST_FILE, ...post }));
   csv.artists.sort((a, b) => b[1] - a[1]);
   writeFileSync(join(OUT_DIR, "artist-index.json"), JSON.stringify(csv.artists));
 
-  const { entries, problems } = buildEntries(csv);
+  const { entries, problems } = buildEntries(csv, post);
   writeFileSync(join(OUT_DIR, "tagdb.json"), JSON.stringify(entries, null, 1));
 
   const byCat = {};
   for (const e of entries) byCat[e.category] = (byCat[e.category] ?? 0) + 1;
   const weak = entries.filter((e) => e.weak).map((e) => `${e.tag}(${e.postCount})`);
-  writeFileSync(join(OUT_DIR, "source.json"), JSON.stringify({ source: SOURCE.label, builtAt: new Date().toISOString() }, null, 1));
-  console.log(`원천: ${SOURCE.label}`);
+  const label = `HDiffusion ${BASELINE_FILE} (V5 기준일)`;
+  writeFileSync(
+    join(OUT_DIR, "source.json"),
+    JSON.stringify({ source: label, baseline: SOURCE_CONFIG.baseline, latest: LATEST_FILE, builtAt: new Date().toISOString() }, null, 1),
+  );
+  console.log(`원천: ${label}${LATEST_FILE ? ` · 이후 변화 비교: ${LATEST_FILE}` : ""}`);
+  console.log(`기준일 뒤 개명 ${Object.keys(post.renamedAfter).length}개 (별칭 처리), 새 태그(1,000+) ${post.newTags.length}개 (경고)`);
   console.log(`색인: 일반 ${index.length}개 (≥${INDEX_MIN_COUNT}), 작가 ${csv.artists.length}개`);
   console.log(`선택지: ${entries.length}개`, byCat);
   if (weak.length) console.log(`약한 태그(<${WEAK_COUNT}, 기본 숨김) ${weak.length}개: ${weak.join(", ")}`);

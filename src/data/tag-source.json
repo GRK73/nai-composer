@@ -1,0 +1,5 @@
+{
+  "_note": "V5 기준 Danbooru 스냅샷 날짜. 선택지 검증·내보내는 태그 이름·색인은 이 날짜 기준이다. 더 새 스냅샷은 '이후 개명'(별칭으로만)과 '이후 생긴 태그'(경고) 판정에만 쓴다. 새 NAI 모델이 나오면 이 날짜를 그 모델 학습 시기로 옮긴다. 근거: BUILD_PLAN 0장 #12, SDStudio tools/update-danbooru-tags.js도 같은 날짜를 씀.",
+  "model": "nai-diffusion-5-full",
+  "baseline": "2026-06-01"
+}
