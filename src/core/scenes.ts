@@ -112,7 +112,14 @@ export function fillSceneTemplate(template: SceneTemplate, fills: SceneFills, id
       slot.source = structuredClone(source);
       slot.locked = true;
     }
-    if (slot.type === "style" && fills.style[key]) slot.source = structuredClone(fills.style[key]);
+    if (slot.type === "style") {
+      const source = fills.style[key];
+      if (source) slot.source = structuredClone(source);
+      else if (template.builtIn) {
+        const style = blankStyle();
+        slot.source = snap(style.id, style);
+      }
+    }
   }
   if (pendingPlaceholders(recipe)) throw new Error("모든 빈 자리를 먼저 채워 주세요.");
   return recipe;

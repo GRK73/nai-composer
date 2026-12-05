@@ -13,6 +13,13 @@ function TemplateUse({ template, close }: { template: SceneTemplate; close: () =
   const go = useNav((s) => s.go);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const fields = template.placeholders.map((p) => {
+    const slot = template.recipe.slots.find((row) => row.id === p.key);
+    const label = slot?.type === "character" ? `캐릭터 ${slot.index}` : "그림체";
+    const choices = p.kind === "style" ? styles : characters.filter((c) => !p.model || p.model === c.data.model);
+    return { ...p, label, choices, required: p.kind === "character" || !template.builtIn };
+  });
+  const missingRequired = fields.some((field) => field.required && !field.choices.some((row) => row.id === chosen[field.key]));
 
   return (
     <Dialog title={template.name} close={close}>
@@ -36,19 +43,20 @@ function TemplateUse({ template, close }: { template: SceneTemplate; close: () =
         }
       }}>
         {template.description && <p>{template.description}</p>}
-        {template.placeholders.map((p) => {
-          const slot = template.recipe.slots.find((row) => row.id === p.key);
-          const label = slot?.type === "character" ? `캐릭터 ${slot.index}` : "그림체";
-          const choices = p.kind === "style" ? styles : characters.filter((c) => !p.model || p.model === c.data.model);
-          return <label key={p.key}>{label}{p.hint ? ` · ${p.hint}` : ""}
-            <select aria-label={label} value={chosen[p.key] ?? ""} onChange={(e) => setChosen({ ...chosen, [p.key]: e.target.value })} required>
-              <option value="">{choices.length ? "선택하세요" : "저장된 항목 없음"}</option>
+        {fields.map(({ key, kind, label, hint, choices, required }) => (
+          <label key={key}>{label}{hint ? ` · ${hint}` : ""}
+            <select aria-label={label} value={chosen[key] ?? ""} onChange={(e) => setChosen({ ...chosen, [key]: e.target.value })} required={required}>
+              <option value="">{required ? (choices.length ? "선택하세요" : "선택 가능한 항목 없음") : "기본 그림체로 시작"}</option>
               {choices.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
             </select>
-          </label>;
-        })}
+            {!required && <span className="muted small">프리셋 없이 시작하고 스튜디오에서 그림체를 바꿀 수 있습니다.</span>}
+            {required && !choices.length && <span className="muted small">{kind === "style"
+              ? "그림체 화면에서 프리셋을 저장한 뒤 선택하세요."
+              : "캐릭터 빌더에서 이 자리에 맞는 캐릭터를 저장한 뒤 선택하세요."}</span>}
+          </label>
+        ))}
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="primary" disabled={template.placeholders.some((p) => !chosen[p.key])}>레시피 만들기</button>
+        <button type="submit" className="primary" disabled={missingRequired}>레시피 만들기</button>
       </form>
     </Dialog>
   );

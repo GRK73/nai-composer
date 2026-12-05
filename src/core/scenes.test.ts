@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { assemble } from "./assemble";
 import { estimateCost } from "./api/cost";
 import { buildGenerateBody } from "./api/request";
-import { isPlaceholder, type VariationPlan } from "./model";
+import { DEFAULT_SETTINGS, isPlaceholder, type VariationPlan } from "./model";
 import { builtInTemplates, defaultRecipe, fillSceneTemplate, makeSceneTemplate, pendingPlaceholders, prepareSceneTemplate, snapshot } from "./scenes";
 import { character, db, recipe, slot, style, t } from "./testFixtures";
 import { expandVariations, parseSeeds, variationSummary } from "./variation";
@@ -126,15 +126,26 @@ describe("장면 템플릿", () => {
     expect(results.every((result) => result.warnings.every((warning) => warning.kind !== "unknown-tag"))).toBe(true);
   });
 
+  it.each(builtInTemplates)("$name 기본 템플릿은 저장된 그림체 없이 사용할 수 있다", (template) => {
+    const person = snapshot({ data: character("A"), updatedAt: "" });
+    const filled = fillSceneTemplate(template, { character: { slot_c1: person, slot_c2: person }, style: {} }, "r");
+    const fallback = defaultRecipe("base").slots.find((slot) => slot.type === "style");
+    expect(filled.slots.find((slot) => slot.type === "style")).toEqual(fallback);
+    expect(pendingPlaceholders(filled)).toBe(false);
+    expect(assemble(filled, db.lookup).request.settings).toMatchObject({ ...DEFAULT_SETTINGS, ...filled.settingsOverride });
+    expect(() => fillSceneTemplate(template, { character: {}, style: {} }, "r")).toThrow("빈 자리");
+  });
+
   it("기본 템플릿은 실제 태그를 쓰고 투명 배경 요청 힌트를 보낸다", () => {
     const template = builtInTemplates.find((item) => item.id === "builtin_transparent")!;
     const filled = fillSceneTemplate(template, {
       character: { slot_c1: snapshot({ data: character("A"), updatedAt: "" }) },
-      style: { slot_style: snapshot({ data: style(), updatedAt: "" }) },
+      style: { slot_style: snapshot({ data: style({ rawStyle: "painted in ink" }), updatedAt: "" }) },
     }, "transparent");
     const result = assemble(filled, db.lookup);
     expect(result.warnings).toEqual([]);
     expect(result.request.base).toContain("transparent background");
+    expect(result.request.base).toContain("painted in ink");
     expect(buildGenerateBody(result.request, 42).parameters).toMatchObject({ straight_alpha: true, tag_hint_transparent_background: true });
     expect(estimateCost(result.request, false)).toEqual({ estimated: 26, paid: 26 });
     expect(estimateCost(result.request, true).estimated).toBe(0);
