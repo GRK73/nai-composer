@@ -22,6 +22,8 @@ import {
   type TextBubble,
   type VariationPlan,
 } from "../core/model";
+import type { GeometryOverride, GeometryResult, Scene3D } from "../core/geometry/types";
+import { validScene } from "../core/geometry/scene";
 import { getOutfitTagList } from "../core/outfit";
 import { createReferenceSheet, defaultRecipe, pendingPlaceholders, snapshot } from "../core/scenes";
 import { DEFAULT_VARIATION_LIMIT, expandVariations, MAX_VARIATION_LIMIT } from "../core/variation";
@@ -112,6 +114,8 @@ interface StudioState {
   setVariation: (plan: VariationPlan) => void;
   setOutfit: (index: CharIndex, value?: OutfitOverride) => void;
   keepSnapshot: (slotId: string, updatedAt: string) => void;
+  setScene3D: (scene?: Scene3D) => void;
+  setGeometryOverride: (override: GeometryOverride) => void;
   setSheetLayout: (layout?: SheetLayout) => void;
   setSheetReferences: (enabled: boolean) => void;
   toggleCharacterReferences: (id: string) => void;
@@ -135,16 +139,17 @@ interface StudioState {
   setQueue: (q: QueueSnapshot) => void;
 }
 
-function reassemble(recipe: SceneRecipe, crossUcLimit = DEFAULT_CROSS_UC_LIMIT): AssembleResult {
-  return assemble(recipe, tagDb.lookup, { crossUcLimit });
+function reassemble(recipe: SceneRecipe, crossUcLimit = DEFAULT_CROSS_UC_LIMIT, previousGeometry?: GeometryResult["camera"]): AssembleResult {
+  return assemble(recipe, tagDb.lookup, { crossUcLimit, previousGeometry });
 }
 
 export const useStudio = create<StudioState>()(
   immer((set, get) => {
-    const mutate = (fn: (s: StudioState) => void) =>
+    const mutate = (fn: (s: StudioState) => void, keepGeometry = true) =>
       set((s) => {
+        const previous = keepGeometry ? s.result.geometry?.camera : undefined;
         fn(s as StudioState);
-        (s as StudioState).result = reassemble(s.recipe as SceneRecipe, s.crossUcLimit);
+        (s as StudioState).result = reassemble(s.recipe as SceneRecipe, s.crossUcLimit, previous);
       });
     const submit = async (plans: Pending[], sheet?: JobView["sheet"]) => {
       if (get().submitting) throw new Error("이미 큐에 작업을 넣고 있습니다.");
@@ -329,7 +334,7 @@ export const useStudio = create<StudioState>()(
           s.selectedSlotId = first?.id ?? "";
           s.activeChar = first?.type === "character" ? first.index : 1;
           s.lastError = null;
-        }),
+        }, false),
       editTemplate: (template) => {
         get().openRecipe(template.recipe);
         set({ templateDraft: structuredClone(template) });
@@ -348,6 +353,17 @@ export const useStudio = create<StudioState>()(
         set((s) => {
           const slot = s.recipe.slots.find((x) => x.id === slotId);
           if (slot && (slot.type === "style" || slot.type === "character") && !isPlaceholder(slot.source)) slot.source.sourceUpdatedAt = updatedAt;
+        }),
+      setScene3D: (scene) =>
+        mutate((s) => {
+          if (scene && !validScene(scene)) return;
+          if (scene && s.recipe.sheetLayout) return;
+          s.recipe.scene3d = scene;
+        }),
+      setGeometryOverride: (override) =>
+        mutate((s) => {
+          const slot = s.recipe.slots.find((row) => row.type === "composition");
+          if (slot?.type === "composition") slot.geometry = override;
         }),
       setSheetLayout: (layout) =>
         mutate((s) => {
@@ -475,7 +491,7 @@ export const useStudio = create<StudioState>()(
         const { recipe, variationLimit } = get();
         try {
           const variants = expandVariations(recipe, plan, variationLimit, tagDb.lookup);
-          await submit(variants.map((variant) => ({ ...variant, assembled: reassemble(variant.recipe, get().crossUcLimit).request })));
+          await submit(variants.map((variant) => ({ ...variant, assembled: reassemble(variant.recipe, get().crossUcLimit, get().result.geometry?.camera).request })));
         } catch (e) {
           set({ lastError: String(e) });
           throw e;

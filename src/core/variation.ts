@@ -21,7 +21,7 @@ export function availableVariationTargets(recipe: SceneRecipe): { slot: Variatio
   const targets: { slot: VariationSlot; character?: CharIndex }[] = [];
   for (const slot of recipe.slots) {
     if (!slot.enabled || slot.locked) continue;
-    if (slot.type === "scene" || (slot.type === "composition" && !recipe.sheetLayout)) targets.push({ slot });
+    if (slot.type === "scene" || (slot.type === "composition" && !recipe.sheetLayout && !recipe.scene3d)) targets.push({ slot });
     if (slot.type === "outfit" || slot.type === "expression") {
       for (const c of recipe.slots) {
         if (c.type !== "character" || !c.enabled || isPlaceholder(c.source)) continue;

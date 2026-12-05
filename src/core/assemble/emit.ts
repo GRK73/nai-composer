@@ -3,6 +3,8 @@
 //  캐릭터 순서: girl|boy → 외형 → 체형 → 의상 → 자세 → 역할 → 표정 → 문장
 //  각 블록은 "태그 레이어 + 줄바꿈 + 문장 레이어" (V5 하이브리드 형태)
 
+import { v5Center } from "../geometry/derive";
+import type { GeometryResult } from "../geometry/types";
 import { QUALITY_TAG_HINT, V5_QUALITY_TAGS, V5_UC_PRESETS, V5_FULL_TOKEN_LIMIT } from "../api/presets";
 import { DEFAULT_SETTINGS, type CharIndex, type GenSettings, type SceneRecipe } from "../model";
 import { estimateTokens } from "../tokens";
@@ -29,6 +31,7 @@ export interface EmitOptions {
   /** 그림체 태그를 Base 맨 앞에 둘지 (명세 5.8: 설정으로 앞/뒤 선택). 기본 뒤 */
   styleFirst?: boolean;
   crossUcLimit?: number;
+  previousGeometry?: GeometryResult["camera"];
 }
 
 export function countTags(genders: ("girl" | "boy")[]): string[] {
@@ -114,7 +117,7 @@ function budgetPriority(candidate: Candidate): number {
   return Infinity;
 }
 
-export function emit(recipe: SceneRecipe, collected: Collected, extra: { warnings: Warning[]; log: LogEntry[] }, opts: EmitOptions = {}): AssembleResult {
+export function emit(recipe: SceneRecipe, collected: Collected, extra: { warnings: Warning[]; log: LogEntry[] }, opts: EmitOptions = {}, geometry?: GeometryResult): AssembleResult {
   const warnings: Warning[] = [...collected.warnings, ...extra.warnings];
   const log: LogEntry[] = [...collected.log, ...extra.log];
   const settings: GenSettings = { ...DEFAULT_SETTINGS, ...(collected.style?.settings ?? {}), ...(recipe.settingsOverride ?? {}) };
@@ -122,7 +125,9 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
 
   // 인원수: 고유 인물 기준 (시트형은 같은 캐릭터 반복이라 1명)
   const sheet = recipe.sheetLayout;
-  const chars = collected.characters;
+  const chars = geometry ? [...collected.characters].sort((a, b) =>
+    (geometry.actors[a.index]?.x ?? 0.5) - (geometry.actors[b.index]?.x ?? 0.5),
+  ) : collected.characters;
   const references = preciseReferences(recipe, collected, chars, warnings, log);
   if (sheet && !chars.length) warnings.push({ kind: "placeholder", message: "시트에 반복할 캐릭터 슬롯을 켜 주세요.", origins: [] });
   cands.unshift(
@@ -222,8 +227,12 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
       characters.push({ index: c.index, prompt, uc: charUc.get(c.index) ?? "", center: { x: box.x, y: box.y } });
     }
   } else {
-    // 3D 위치(M5)가 없으면 슬롯 순서대로, AI 자동 배치
-    for (const c of chars) characters.push({ index: c.index, prompt: charPrompt.get(c.index) ?? "", uc: charUc.get(c.index) ?? "" });
+    useCoords = !!geometry;
+    for (const c of chars) {
+      const actor = geometry?.actors[c.index];
+      characters.push({ index: c.index, prompt: charPrompt.get(c.index) ?? "", uc: charUc.get(c.index) ?? "",
+        ...(actor ? { center: v5Center(actor) } : {}) });
+    }
   }
 
   if (estimated > V5_FULL_TOKEN_LIMIT) {
@@ -232,6 +241,7 @@ export function emit(recipe: SceneRecipe, collected: Collected, extra: { warning
   log.push({ stage: "emit", message: `Base ${baseCands.length}줄, 캐릭터 ${characters.length}박스` });
 
   return {
+    geometry,
     request: {
       base,
       uc,

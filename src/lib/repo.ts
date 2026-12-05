@@ -2,6 +2,7 @@
 // 앱 안에서는 SQLite, 브라우저 미리보기에서는 localStorage를 쓴다 (화면 확인용).
 // 저장 JSON에는 schemaVersion을 넣고, 읽을 때 migrate* 함수가 빠진 필드를 채운다.
 
+import { validScene } from "../core/geometry/scene";
 import { parseBaseCaption } from "../core/api/references";
 import { DEFAULT_SETTINGS, RECIPE_SCHEMA_VERSION, type CharacterReference, type CharacterTemplate, type SceneRecipe, type SceneTemplate, type Slot, type StylePreset } from "../core/model";
 import { builtInTemplates, defaultRecipe, pendingPlaceholders } from "../core/scenes";
@@ -164,7 +165,7 @@ export function migrateRecipe(raw: unknown): SceneRecipe {
     }
     return slot;
   });
-  return { ...base, ...r, slots, schemaVersion: RECIPE_SCHEMA_VERSION };
+  return { ...base, ...r, slots, scene3d: !r.sheetLayout && validScene(r.scene3d) ? r.scene3d : undefined, schemaVersion: RECIPE_SCHEMA_VERSION };
 }
 
 function migrateSceneTemplate(raw: unknown): SceneTemplate {

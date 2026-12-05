@@ -658,6 +658,15 @@ label.button {
 .seed-input input { max-width: 10rem; }
 .reference-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: .65rem; }
 .reference-thumb { display: block; width: 100%; max-height: 175px; object-fit: contain; background: var(--bg); }
+.scene-focus { outline-offset: 3px; }
+.scene-view { position: relative; margin-inline: auto; background: #1e2230; border-radius: .4rem; overflow: hidden; }
+.scene-view-canvas, .scene-view canvas { width: 100%; height: 100%; display: block; }
+.scene-frame { position: absolute; inset: 0; border: 1px solid #a5b3d4; border-radius: inherit; pointer-events: none; }
+.camera-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(124px, 100%), 1fr)); gap: .65rem; align-items: end; }
+.camera-controls label { min-width: 0; }
+.camera-controls input { max-width: 100%; }
+.auto-geometry-list { display: grid; gap: .3rem; }
+.auto-geometry-list > .row > span { flex: 1; }
 .sheet-editor fieldset { border: 1px solid var(--line); border-radius: 8px; }
 .sheet-map { position: relative; width: 100%; max-width: 21rem; aspect-ratio: 3 / 2; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; }
 .sheet-map span { position: absolute; transform: translate(-50%, -50%); border: 1px solid var(--accent); background: var(--panel); border-radius: 50%; width: 1.5rem; height: 1.5rem; text-align: center; }

@@ -11,6 +11,7 @@ import { useStudio } from "../../store/studio";
 import { SelectedChips } from "../common/SelectedChips";
 import { TagPicker } from "../common/TagPicker";
 import { StyleForm } from "../style/StyleForm";
+import { Composition3D } from "./Composition3D";
 import { SheetEditor } from "./SheetEditor";
 import { OutfitEditor } from "./OutfitEditor";
 import { SLOT_CATEGORIES, slotColor, slotTitle } from "./slotMeta";
@@ -209,6 +210,7 @@ export function SlotEditor() {
   const active = useStudio((s) => s.activeChar);
   const recipeId = useStudio((s) => s.recipe.id);
   const sheet = useStudio((s) => s.recipe.sheetLayout);
+  const use3d = useStudio((s) => !!s.recipe.scene3d);
   const setScene = useStudio((s) => s.setSceneSentences);
   if (!slot) return <div className="panel center muted">왼쪽에서 슬롯을 고르세요.</div>;
   return (
@@ -231,8 +233,11 @@ export function SlotEditor() {
         <>
           <SheetEditor />
           {sheet ? <p className="muted small">시트형에서는 각 칸의 좌표와 태그를 사용합니다.</p> : <>
-            <SlotChips slotId={slot.id} />
-            <SlotPicker slot={slot} />
+            <Composition3D slot={slot} />
+            <details open={!use3d}><summary>구도·자세 태그 직접 선택</summary>
+              <SlotChips slotId={slot.id} />
+              <SlotPicker slot={slot} />
+            </details>
           </>}
         </>
       )}

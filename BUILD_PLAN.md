@@ -108,11 +108,19 @@
 - [mcp-for-novelai](https://github.com/lwyq1209/mcp-for-novelai/blob/main/CHANGELOG.md)의 16장 상한·장면 작업과 레퍼런스 이미지 분리를, [novelai-bridge](https://github.com/RhNu/novelai-bridge/blob/main/docs/model-descriptors.md)의 요청 전 준비 단계를 참고했다.
 
 ### M5 3D 구도·자세 — "카메라를 움직이면 태그가 바로 바뀜"
-- [ ] CC0 남녀 모델 선정·라이선스 기록, VRM 뼈 이름 매핑
-- [ ] 3D 편집기 (open-pose-editor 방식 조작), 키 배율
-- [ ] `core/geometry`: 카메라 판정, 자세 규칙 판정, 투영, 히스테리시스·후보·핀
-- [ ] 1인 자세 프리셋, 3단계 visibility, 위치 좌표, 2인 키 차이 태그
-- [ ] 프리셋별 회귀 테스트
+- [x] MakeHuman MPFB 2.0.18의 CC0 기본 메시·리그로 성인 남녀 GLB를 내보내고 편집 관절을 VRM 이름에 맞춤. 회색 메시·선 표시·인물별 테두리.
+- [x] 3D 편집기에서 카메라 궤도·이동·거리·롤·화각, 축 고리 FK 회전, CCD IK 손발 이동, 인물 배치·회전, 키 배율. 이미지 비율과 같은 출력 프레임과 씬 레시피 저장·복원.
+- [x] 명세 및 Chaessi-Preset 기준 방향 5구간·상하 ±15°, 프레임 투영 샷 크기·잘림, 롤 ≥10°, 시선·몸 방향, ±5° 히스테리시스·후보·핀·제외.
+- [x] MakeHuman의 서기·앉기·달리기·양손 허리·경례 프리셋과 회귀 테스트. 프리셋의 편집 관절 차이가 5°를 넘으면 관절 위치 규칙으로 전환.
+- [x] 프레임 밖·뒤쪽 가림에 따른 태그 제외, 핀 유지, 가림 결과를 crossUC에 공유. 어깨 중점의 V5 좌표와 왼쪽→오른쪽 캐릭터 순서, 2인 키 차이 태그.
+- [x] 헤드리스 WebGL에서 마네킹 로딩, 실제 마우스 카메라·FK 고리·IK 손 위치 조작, 태그 변화, 고정·해제, 프리셋, 2인 좌표, 저장·복원 검증.
+- [~] 프리셋에서 멀어지면 기본 자세·눕는 방향·팔 높이·손과 허리 거리·한 다리 지지 등을 근사한다. 세부 자세, 렌즈 태그의 화각·거리 경계와 극단 자세의 메시 품질은 실제 생성·보정 근거 확보 후 확장.
+
+참고 자료
+
+- [MakeHuman MPFB 소스](https://github.com/makehumancommunity/mpfb2/tree/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e), [공식 시스템 자세](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_poses.html), [Poses 03](https://static.makehumancommunity.org/assets/assetpacks/poses03.html)의 CC0 자료에서 모델·자세를 내보냈다.
+- [open-pose-editor](https://github.com/ZhUyU1997/open-pose-editor-dev)의 관절 선택과 마우스 조작을 참고했다. [Three.js OrbitControls](https://threejs.org/docs/#OrbitControls), [TransformControls](https://threejs.org/docs/#TransformControls), [CCDIKSolver](https://threejs.org/docs/#CCDIKSolver)를 사용한다.
+- [VRM 휴머노이드 뼈 이름](https://github.com/pixiv/three-vrm/blob/dev/packages/three-vrm-core/src/humanoid/VRMHumanBoneList.ts)과 [Chaessi-Preset 방향 분류](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/main/src/camera-input/model.js)를 명세와 대조했다.
 
 ### M6 2인·성인 — "프리셋 → 추천 앵글 생성 → 검증 표시"
 - [ ] 캡슐 접촉 판정, 역할 배정·바꾸기, 시선
@@ -139,6 +147,7 @@
 | 2026-12-05 | M2 완료 (앱 SQLite 저장은 미확인). 캐릭터 빌더·HEX 색·체형·의상 세트·그림체 프리셋·PNG/WebP/txt 가져오기·스튜디오 복사본 연결. 외형 카탈로그 순서 정렬. TS 테스트 75개 |
 | 2026-12-05 | M3 구현. 변형 3종 모의 요청 → SQLite 기록 3건 → 개별 레시피·시드 복원 확인. 장면 템플릿과 슬롯 편집 검증 |
 | 2026-12-05 | M4 구현. V5 Precise Reference, 시트 후보 4장·채택·동기화, 칸 편집, crossUC. 실제 생성·청구는 미검증 |
+| 2026-12-05 | M5 3D 편집·조립 연결. MPFB 성인 마네킹과 CC0 자세 5종, 구도·가림 판정과 V5 위치 좌표, 브라우저 WebGL 검증 |
 
 ---
 

@@ -89,6 +89,7 @@ export interface OutputBlock {
 }
 
 export interface AssembleResult {
+  geometry?: import("../geometry/types").GeometryResult;
   request: AssembledRequest;
   blocks: OutputBlock[];
   warnings: Warning[];

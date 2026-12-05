@@ -1,6 +1,17 @@
 # Third-Party Notices
 
-NAI Composer는 아래 MIT 라이선스 프로젝트의 코드 또는 데이터를 포함하거나 옮겨 썼다. 옮긴 파일 맨 위에는 출처 주석이 있다.
+NAI Composer는 아래 프로젝트의 코드 또는 데이터를 사용한다. 옮긴 파일의 출처와 라이선스는 각 항목에 기록한다.
+
+## MakeHuman Community · MPFB 모델과 자세 (CC0 1.0)
+
+- 모델 데이터는 [MPFB v2.0.18](https://github.com/makehumancommunity/mpfb2/tree/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e)의 기본 메시·매크로 타깃·기본 리그에서 추출했다. 성인 연령과 일반 비율의 기본값을 사용하고 성별 타깃만 적용했다.
+- 자세는 [시스템 자세 팩](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_poses.html)의 `standing02`, `sit01`, `run01`과 [Poses 03](https://static.makehumancommunity.org/assets/assetpacks/poses03.html)의 DredNicolson `arms_akimbo`, callharvey3d `salute`를 사용했다.
+- 변경 범위는 Blender의 GLB 내보내기, 도움 메시 제거, 무광 회색 재질, VRM 기준 관절 이름 매핑과 BVH 회전 변환이다. MPFB 소프트웨어는 모델 제작 도구로만 사용했으며 앱에는 내보낸 CC0 데이터만 포함한다. [MakeHuman 라이선스](https://static.makehumancommunity.org/about/license.html)
+- 재현은 Blender 5.2와 MPFB 2.0.18을 준비한 뒤 `scripts/export-makehuman-mannequins.py`를 사용한다. 입력 폴더에는 `system-poses.zip` (SHA-256 `c4675523714854d86b2fc1315bae152646254b0badfce8e9ad0cf624d9ef5689`)과 `poses03.zip` (SHA-256 `9ea09bab67c99fecf35d149fcb295c2cfa998167053aad2bab566d9053a8acf8`)을 둔다. 출력 GLB는 `src/three/models`, JSON은 `src/data/geometry`에 들어간다.
+
+## Three.js
+
+[Three.js MIT 라이선스](https://github.com/mrdoob/three.js/blob/r187/LICENSE) · 런타임과 조작 애드온은 npm 패키지 `three`에서 가져온다.
 
 ## Dd154663/SDStudio
 

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { assemble } from "../../core/assemble";
 import { BREAST_LABELS, BREAST_STEPS, breastTag, presetsFor, type BodyPreset } from "../../core/body";
+import { heightScale } from "../../core/geometry/scene";
 import { hairColor, eyeColor } from "../../core/color";
 import { RECIPE_SCHEMA_VERSION, type CharacterTemplate, type SelectedTag } from "../../core/model";
 import { tagDb } from "../../data/loadTagDb";
@@ -14,11 +15,7 @@ import { CharacterReferences } from "./CharacterReferences";
 import { SelectedChips } from "../common/SelectedChips";
 import { TagPicker } from "../common/TagPicker";
 
-const HEIGHT_SCALE = { short: 0.9, normal: 1.0, tall: 1.1 } as const;
 
-export function heightScale(t: CharacterTemplate): number {
-  return Number((HEIGHT_SCALE[t.body.height.step] + t.body.height.fine).toFixed(2));
-}
 
 function stepDone(t: CharacterTemplate, step: BuilderStep): boolean {
   switch (step) {

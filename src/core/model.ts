@@ -1,5 +1,7 @@
 // 데이터 모델 (명세 v0.6 3장). React·three를 import하지 않는 순수 타입.
 
+import type { GeometryOverride, Scene3D } from "./geometry/types";
+
 export type TagCategory =
   | "appearance"
   | "body"
@@ -201,7 +203,7 @@ export type Slot = SlotBase &
     | { type: "style"; source: Snapshot<StylePreset> | Placeholder }
     | { type: "character"; index: CharIndex; source: Snapshot<CharacterTemplate> | Placeholder; useReferences?: boolean }
     | { type: "scene"; tags: SelectedTag[]; sentences: string[] }
-    | { type: "composition"; pins: string[]; removed: string[]; picks: Record<string, string>; tags: SelectedTag[] }
+    | { type: "composition"; pins: string[]; removed: string[]; picks: Record<string, string>; tags: SelectedTag[]; geometry?: GeometryOverride }
     | { type: "outfit"; perCharacter: Partial<Record<CharIndex, OutfitOverride>> }
     | { type: "expression"; perCharacter: Partial<Record<CharIndex, SelectedTag[]>> }
     | { type: "text"; bubbles: TextBubble[] }
@@ -227,8 +229,7 @@ export interface SceneRecipe {
   name: string;
   fromTemplate?: string;
   slots: Slot[];
-  /** M5에서 채움 */
-  scene3d?: unknown;
+  scene3d?: Scene3D;
   sheetLayout?: SheetLayout;
   suppressReferences?: boolean;
   crossUc?: { excluded: Partial<Record<CharIndex, string[]>>; limit?: number };
